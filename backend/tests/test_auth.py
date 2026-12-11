@@ -117,10 +117,8 @@ def test_login_invalid_credentials_returns_401(client):
 def test_auth_me_requires_valid_bearer_token(client):
     """The /api/auth/me endpoint rejects missing/malformed tokens and returns user info."""
     assert client.get("/api/auth/me").status_code == 401
-    assert (
-        client.get("/api/auth/me", headers={"Authorization": "Bearer invalid.jwt.token"}).status_code
-        == 401
-    )
+    bad_headers = {"Authorization": "Bearer invalid.jwt.token"}
+    assert client.get("/api/auth/me", headers=bad_headers).status_code == 401
 
     reg = client.post(
         "/api/auth/register",
@@ -135,3 +133,20 @@ def test_auth_me_requires_valid_bearer_token(client):
     assert me_resp.status_code == 200
     assert me_resp.json()["email"] == "kavya@example.com"
     assert me_resp.json()["role"] == "user"
+
+
+def test_expired_jwt_token_is_rejected():
+    """Tokens past their expiration timestamp raise UnauthorizedError."""
+    import pytest
+
+    from app.core.exceptions import UnauthorizedError
+    from app.core.security import JWTTokenService
+
+    expired_service = JWTTokenService(
+        secret_key="unit-test-secret",
+        algorithm="HS256",
+        expire_minutes=-1,
+    )
+    token = expired_service.create_access_token(subject=1, role="user", email="exp@example.com")
+    with pytest.raises(UnauthorizedError):
+        expired_service.decode_token(token)

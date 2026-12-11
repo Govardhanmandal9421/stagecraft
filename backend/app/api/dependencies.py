@@ -45,13 +45,8 @@ def get_current_user(
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise UnauthorizedError("Authentication token is required.")
 
-    payload = token_service.decode_token(credentials.credentials)
-    try:
-        user_id = int(str(payload["sub"]))
-    except (ValueError, TypeError) as exc:
-        raise UnauthorizedError("Invalid token subject.") from exc
-
-    user = SQLAlchemyUserRepository(db).get_by_id(user_id)
+    claims = token_service.decode_token(credentials.credentials)
+    user = SQLAlchemyUserRepository(db).get_by_id(claims.user_id)
     if user is None:
         raise UnauthorizedError("Authenticated user no longer exists.")
     return user

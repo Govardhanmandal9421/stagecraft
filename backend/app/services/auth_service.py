@@ -1,7 +1,7 @@
 """Authentication and user account business logic."""
 
 from app.core.exceptions import ConflictError, UnauthorizedError
-from app.core.security import JWTTokenService, PasswordHasherProtocol
+from app.core.security import JWTTokenService, PasswordHasherProtocol, TokenServiceProtocol
 from app.domain.models import User
 from app.domain.schemas import AuthResponse, UserLoginRequest, UserPublic, UserRegisterRequest
 from app.repositories.interfaces import UserRepositoryProtocol
@@ -14,7 +14,7 @@ class AuthService:
         self,
         user_repo: UserRepositoryProtocol,
         password_hasher: PasswordHasherProtocol,
-        token_service: JWTTokenService,
+        token_service: TokenServiceProtocol,
     ) -> None:
         self._user_repo = user_repo
         self._password_hasher = password_hasher
