@@ -38,8 +38,8 @@ services:
       SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-StageCraft Admin}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@stagecraft.dev}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Admin@123!}
-      SEED_USER_NAME: ${SEED_USER_NAME:-Govardhan Mandal}
-      SEED_USER_EMAIL: ${SEED_USER_EMAIL:-govardhan@stagecraft.dev}
+      SEED_USER_NAME: ${SEED_USER_NAME:-Aarav Mehta}
+      SEED_USER_EMAIL: ${SEED_USER_EMAIL:-attendee@stagecraft.dev}
       SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-User@123!}
     ports:
       - "8000:8000"

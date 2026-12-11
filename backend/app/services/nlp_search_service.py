@@ -174,9 +174,7 @@ class NLPSearchService:
         )
         return interpreted, signals
 
-    def smart_search(
-        self, raw_query: str, now: datetime | None = None
-    ) -> SmartSearchResponse:
+    def smart_search(self, raw_query: str, now: datetime | None = None) -> SmartSearchResponse:
         """Parse natural language query and execute corresponding event search."""
         current = now or utc_now()
         interpreted, signals = self.parse_query(raw_query, now=current)
@@ -290,16 +288,10 @@ class NLPSearchService:
             consumed_tokens.update(_CATEGORY_SYNONYMS[best_category])
         return best_category
 
-    def _extract_residual_keywords(
-        self, lowered: str, consumed_tokens: set[str]
-    ) -> str | None:
+    def _extract_residual_keywords(self, lowered: str, consumed_tokens: set[str]) -> str | None:
         cleaned = re.sub(r"[₹$€,]|\b\d+(?:\.\d+)?\b", " ", lowered)
         tokens = re.findall(r"[a-z]{2,}", cleaned)
-        residual = [
-            tok
-            for tok in tokens
-            if tok not in _STOPWORDS and tok not in consumed_tokens
-        ]
+        residual = [tok for tok in tokens if tok not in _STOPWORDS and tok not in consumed_tokens]
         if not residual:
             return None
         return " ".join(residual)

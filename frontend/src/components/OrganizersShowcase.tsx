@@ -120,6 +120,33 @@ export function OrganizersShowcase({
                     </h3>
                     <p className="mt-1.5 text-xs leading-relaxed text-stage-muted">{org.tagline}</p>
 
+                    {org.partner_firms && org.partner_firms.length > 0 && (
+                      <div className="mt-3 rounded-xl border border-white/10 bg-black/30 p-3">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-accent">
+                          Joint Partner Firms ({org.partner_firms.length})
+                        </p>
+                        <ul className="mt-1.5 space-y-1">
+                          {org.partner_firms.map((firm) => (
+                            <li
+                              key={firm.id}
+                              className="flex items-center justify-between gap-2 text-[11px]"
+                            >
+                              <span className="truncate text-white">{firm.name}</span>
+                              <span className="shrink-0 text-[10px] text-stage-muted">
+                                {firm.role_in_alliance}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {(org.annual_flagship_count ?? 0) > 0 && (
+                      <p className="mt-2.5 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                        {org.annual_flagship_count} Annual Flagship Series
+                      </p>
+                    )}
+
                     <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-white/5 p-3 text-center">
                       <div>
                         <p className="text-sm font-bold text-white tabular-nums">
@@ -223,6 +250,19 @@ export function OrganizersShowcase({
 
                     <h3 className="mt-3 text-lg font-semibold text-white">{firm.name}</h3>
                     <p className="mt-1.5 text-xs leading-relaxed text-stage-muted">{firm.tagline}</p>
+
+                    {firm.affiliated_committees && firm.affiliated_committees.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {firm.affiliated_committees.map((cname) => (
+                          <span
+                            key={cname}
+                            className="rounded-md border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] text-stage-text"
+                          >
+                            {cname}
+                          </span>
+                        ))}
+                      </div>
+                    )}
 
                     <div className="mt-4 space-y-2 rounded-xl bg-white/5 p-3">
                       <div className="flex items-center justify-between text-xs">

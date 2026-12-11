@@ -83,6 +83,10 @@ class EventCreateRequest(BaseModel):
     seats_available: Any
     description: str = Field(default="", max_length=2000)
     organizer_id: int | None = None
+    is_annual: bool | None = None
+    edition_number: int | None = Field(default=None, ge=1, le=200)
+    series_slug: str | None = Field(default=None, max_length=100)
+    past_avg_attendance_pct: float | None = Field(default=None, ge=0.0, le=100.0)
 
     @field_validator("event_code", "name", "venue")
     @classmethod
@@ -123,6 +127,10 @@ class EventUpdateRequest(BaseModel):
     seats_available: Any = None
     description: str | None = Field(default=None, max_length=2000)
     organizer_id: int | None = None
+    is_annual: bool | None = None
+    edition_number: int | None = Field(default=None, ge=1, le=200)
+    series_slug: str | None = Field(default=None, max_length=100)
+    past_avg_attendance_pct: float | None = Field(default=None, ge=0.0, le=100.0)
 
     @field_validator("event_code", "name", "venue")
     @classmethod
@@ -173,6 +181,13 @@ class EventPublic(BaseModel):
     total_seats: int
     created_at: datetime
     updated_at: datetime
+    is_annual: bool = False
+    edition_number: int | None = None
+    series_slug: str | None = None
+    past_avg_attendance_pct: float | None = None
+    organizer_name: str | None = None
+    organizer_kind: str | None = None
+    committee_partner_firms: list[str] = Field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -188,6 +203,7 @@ class EventSearchCriteria:
     max_price: float | None = None
     query: str | None = None
     include_past: bool = False
+    annual_only: bool = False
 
 
 class BookTicketsRequest(BaseModel):
@@ -265,11 +281,61 @@ class SmartSearchResponse(BaseModel):
 
 
 class RecommendedEvent(BaseModel):
-    """Personalized event recommendation with explainable score and reason."""
+    """Personalized event recommendation with explainable score and factors."""
 
     event: EventPublic
     score: float
     reason: str
+    match_factors: list[str] = Field(default_factory=list)
+    is_exploratory: bool = False
+
+
+class UserPreferencesUpdateRequest(BaseModel):
+    """Payload to update explicit discovery preferences and personalization consent."""
+
+    preferred_categories: list[str] = Field(default_factory=list, max_length=12)
+    preferred_city: str = Field(default="", max_length=120)
+    max_budget: float | None = Field(default=None, ge=0)
+    allow_history_personalization: bool = True
+
+    @field_validator("preferred_categories")
+    @classmethod
+    def normalize_categories(cls, values: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for val in values:
+            slug = val.strip().lower()
+            if slug and slug not in cleaned:
+                cleaned.append(slug)
+        return cleaned
+
+    @field_validator("preferred_city")
+    @classmethod
+    def strip_city(cls, value: str) -> str:
+        return value.strip()
+
+
+class UserPreferencesPublic(BaseModel):
+    """Stored user preference settings returned by the profile service."""
+
+    preferred_categories: list[str]
+    preferred_city: str
+    max_budget: float | None
+    allow_history_personalization: bool
+    updated_at: datetime
+
+
+class ProfileSummaryResponse(BaseModel):
+    """User or admin profile overview paired with saved preferences and role activity."""
+
+    user_id: int
+    name: str
+    email: str
+    role: str
+    confirmed_bookings: int
+    active_subscriptions: int
+    managed_events: int
+    total_managed_seats: int
+    preferences: UserPreferencesPublic
 
 
 class CategoryAnalyticsItem(BaseModel):
@@ -299,6 +365,18 @@ class DemandInsightItem(BaseModel):
     insight_note: str
 
 
+class CommitteePerformanceItem(BaseModel):
+    """Aggregate demand and annual flagship fill-rate summary for an organising body."""
+
+    organizer_id: int
+    name: str
+    kind: str
+    confirmed_revenue: float
+    annual_events_count: int
+    fill_rate_pct: float
+    partner_firms_count: int = 0
+
+
 class AnalyticsSummaryResponse(BaseModel):
     """Admin-only revenue, booking conversion, and demand intelligence report."""
 
@@ -311,6 +389,18 @@ class AnalyticsSummaryResponse(BaseModel):
     total_revenue: float
     category_breakdown: list[CategoryAnalyticsItem]
     demand_insights: list[DemandInsightItem]
+    committee_performance: list[CommitteePerformanceItem] = Field(default_factory=list)
+
+
+class CommitteeMemberSummary(BaseModel):
+    """Partner production firm participating in a joint organising committee."""
+
+    id: int
+    slug: str
+    name: str
+    city: str
+    role_in_alliance: str
+    is_verified: bool = True
 
 
 class OrganizerCreateRequest(BaseModel):
@@ -322,6 +412,7 @@ class OrganizerCreateRequest(BaseModel):
     city: str = Field(min_length=2, max_length=120)
     tagline: str = Field(default="", max_length=255)
     specialty_category: str = Field(default="conference", min_length=2, max_length=80)
+    partner_firm_ids: list[int] = Field(default_factory=list)
 
     @field_validator("slug")
     @classmethod
@@ -357,6 +448,9 @@ class OrganizerPublic(BaseModel):
     is_subscribed: bool
     trending_score: float
     hosted_event_ids: list[int]
+    partner_firms: list[CommitteeMemberSummary] = Field(default_factory=list)
+    affiliated_committees: list[str] = Field(default_factory=list)
+    annual_flagship_count: int = 0
 
 
 class SubscriptionStatusResponse(BaseModel):
@@ -389,3 +483,29 @@ class OrganizerPostPublic(BaseModel):
     title: str
     message: str
     created_at: datetime
+
+
+class BookingVerifyRequest(BaseModel):
+    """Admin payload for gate QR/reference ticket verification."""
+
+    booking_reference: str = Field(min_length=3, max_length=64)
+
+    @field_validator("booking_reference")
+    @classmethod
+    def normalize_reference(cls, value: str) -> str:
+        cleaned = value.strip().upper()
+        if len(cleaned) < 3:
+            raise ValueError("booking_reference must contain at least 3 characters.")
+        return cleaned
+
+
+class BookingVerifyResponse(BaseModel):
+    """Structured QR gate check-in outcome for venue staff."""
+
+    status: Literal["valid", "cancelled", "checked_in", "not_found"]
+    message: str
+    booking_reference: str
+    event_name: str | None = None
+    attendee_name: str | None = None
+    tickets: int | None = None
+    checked_in_at: datetime | None = None

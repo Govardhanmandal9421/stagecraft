@@ -49,6 +49,39 @@ const BUDGET_OPTIONS: Array<{ label: string; value: number | null }> = [
 ];
 const CATEGORY_PREFS = ["all", "concert", "conference", "workshop", "sports", "theatre"];
 
+const QUICK_STARTERS = [
+  "Best annual events",
+  "Events under ₹1000",
+  "How do I cancel?",
+] as const;
+
+function buildPolicyOrGuardrailReply(
+  rawPrompt: string
+): { kind: "policy" | "fallback"; message: string } | null {
+  const lower = rawPrompt.trim().toLowerCase();
+  if (
+    /\b(cancel|refund|policy|policies|e-?ticket|print|qr|idempoten|check.?in)\b/i.test(lower)
+  ) {
+    return {
+      kind: "policy",
+      message:
+        "StageCraft Policy: You can cancel confirmed upcoming bookings anytime before event start from My Bookings—seats return immediately and your booking unit price stays locked at reservation time. Each booking also issues an offline printable e-ticket with a unique SC reference verified at venue entry.",
+    };
+  }
+  const hasDiscoverySignal =
+    /\b(concert|music|conference|tech|ai|summit|workshop|bootcamp|hack|sports|marathon|theatre|play|comedy|annual|flagship|classic|free|under|below|max|mumbai|pune|delhi|bangalore|bengaluru|hyderabad|ahmedabad|ticket|seat|recommend|event|show|next|weekend)\b/i.test(
+      lower
+    );
+  if (!hasDiscoverySignal) {
+    return {
+      kind: "fallback",
+      message:
+        "I only answer using verified StageCraft events, live seat counts, and booking policies. Try asking for annual flagships, events under ₹1000, a city/category, or how cancellations work.",
+    };
+  }
+  return null;
+}
+
 export function StageCraftBotDrawer({
   userRole,
   events,
@@ -68,6 +101,12 @@ export function StageCraftBotDrawer({
     maxBudget: null,
     onlySubscribed: false,
   });
+  const [annualOnly, setAnnualOnly] = useState(false);
+  const [botNotice, setBotNotice] = useState<{ kind: "policy" | "fallback"; message: string } | null>(
+    null
+  );
+  const [smartSignals, setSmartSignals] = useState<string[]>([]);
+  const [smartMatches, setSmartMatches] = useState<EventItem[] | null>(null);
   const [serverRecs, setServerRecs] = useState<RecommendedEvent[]>([]);
   const [syncing, setSyncing] = useState(false);
 
@@ -101,10 +140,24 @@ export function StageCraftBotDrawer({
     }
   }
 
-  function applyPrompt(e: FormEvent) {
-    e.preventDefault();
-    if (!promptInput.trim()) return;
-    const parsed = parseBotPrompt(promptInput);
+  async function runPromptQuery(rawText: string) {
+    const cleaned = rawText.trim();
+    if (!cleaned) return;
+    setPromptInput(cleaned);
+
+    const policyOrFallback = buildPolicyOrGuardrailReply(cleaned);
+    if (policyOrFallback) {
+      setBotNotice(policyOrFallback);
+      setSmartSignals([]);
+      setSmartMatches(null);
+      return;
+    }
+
+    setBotNotice(null);
+    const wantsAnnual = /\b(annual|flagship|classic|yearly)\b/i.test(cleaned);
+    setAnnualOnly(wantsAnnual);
+
+    const parsed = parseBotPrompt(cleaned);
     const updated: BotPreferences = {
       partySize: parsed.partySize,
       category: parsed.category ?? "all",
@@ -113,10 +166,61 @@ export function StageCraftBotDrawer({
       onlySubscribed: parsed.onlySubscribed ?? false,
     };
     setPrefs(updated);
-    void syncServerRecommendations(updated);
+
+    if (wantsAnnual) {
+      setSyncing(true);
+      try {
+        const annualRows = await eventsApi.search({ annual_only: true });
+        setSmartSignals(["annual_flagship: true"]);
+        setSmartMatches(Array.isArray(annualRows) ? annualRows : null);
+      } catch {
+        setSmartSignals(["annual_flagship: true"]);
+        setSmartMatches(null);
+      } finally {
+        setSyncing(false);
+      }
+      return;
+    }
+
+    setSyncing(true);
+    try {
+      const [smartResp, recResp] = await Promise.all([
+        eventsApi.smartSearch(cleaned).catch(() => null),
+        eventsApi
+          .recommendations({
+            category: updated.category,
+            venue: updated.city,
+            max_price: updated.maxBudget ?? undefined,
+            tickets: updated.partySize,
+            limit: 4,
+          })
+          .catch(() => []),
+      ]);
+      if (smartResp) {
+        setSmartSignals(smartResp.signals ?? []);
+        setSmartMatches(smartResp.results ?? null);
+      } else {
+        setSmartSignals([]);
+        setSmartMatches(null);
+      }
+      setServerRecs(Array.isArray(recResp) ? recResp : []);
+    } finally {
+      setSyncing(false);
+    }
   }
 
-  const attendeePicks = recommendConceptsForAttendee(events, bookings, prefs, organizers);
+  function applyPrompt(e: FormEvent) {
+    e.preventDefault();
+    void runPromptQuery(promptInput);
+  }
+
+  const candidateEvents = smartMatches ?? (annualOnly ? events.filter((ev) => ev.is_annual) : events);
+  const attendeePicks = recommendConceptsForAttendee(
+    candidateEvents,
+    bookings,
+    annualOnly ? { ...prefs, category: "all" } : prefs,
+    organizers
+  );
   const serverReasonById = new Map<number, RecommendedEvent>(
     serverRecs.map((rec) => [rec.event.id, rec])
   );
@@ -159,7 +263,7 @@ export function StageCraftBotDrawer({
                     Showrunner Bot
                   </h2>
                   <p className="text-xs text-stage-muted">
-                    Preferences, ticket fit &amp; host advisor
+                    Grounded • Offline • Deterministic
                   </p>
                 </div>
               </div>
@@ -205,6 +309,52 @@ export function StageCraftBotDrawer({
             <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
               {tab === "concierge" ? (
                 <>
+                  {/* Quick-Action Grounded Starters */}
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-stage-muted">
+                      Quick Actions
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {QUICK_STARTERS.map((starter) => (
+                        <button
+                          key={starter}
+                          type="button"
+                          onClick={() => void runPromptQuery(starter)}
+                          className="min-h-[34px] rounded-full border border-accent/35 bg-accent/10 px-3 text-xs font-medium text-accent transition hover:bg-accent hover:text-[#111]"
+                        >
+                          {starter}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {botNotice && (
+                    <div
+                      role="status"
+                      className={`rounded-2xl border p-3.5 text-xs leading-relaxed ${
+                        botNotice.kind === "policy"
+                          ? "border-sky-400/40 bg-sky-500/15 text-sky-100"
+                          : "border-amber-400/40 bg-amber-500/15 text-amber-100"
+                      }`}
+                    >
+                      {botNotice.message}
+                    </div>
+                  )}
+
+                  {smartSignals.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[11px]">
+                      <span className="font-semibold text-accent">Live Query:</span>
+                      {smartSignals.map((sig) => (
+                        <span
+                          key={sig}
+                          className="rounded-md bg-white/10 px-2 py-0.5 font-mono text-[10px] text-white"
+                        >
+                          {sig}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
                   {/* Ticket Count / Group Size */}
                   <div>
                     <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-stage-muted">

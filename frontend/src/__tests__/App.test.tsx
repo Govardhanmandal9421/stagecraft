@@ -110,8 +110,8 @@ function mockFetchForUser(role: "user" | "admin") {
         }
       : {
           id: 2,
-          name: "Govardhan Mandal",
-          email: "govardhan@stagecraft.dev",
+          name: "Aarav Mehta",
+          email: "attendee@stagecraft.dev",
           role: "user",
           created_at: futureDate,
         };
@@ -237,7 +237,7 @@ describe("StageCraft Frontend Application", () => {
     expect(screen.getByRole("button", { name: /^sign in$/i })).toBeInTheDocument();
     const registerTab = screen.getByRole("button", { name: /create account/i });
     await user.click(registerTab);
-    expect(screen.getByPlaceholderText(/govardhan mandal/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/aarav mehta/i)).toBeInTheDocument();
   });
 
   it("displays events, disables booking for sold-out or past events, and calculates total", async () => {

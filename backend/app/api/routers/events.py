@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Header, Query, status
 
 from app.api.dependencies import (
     get_booking_service,
@@ -55,10 +55,11 @@ def search_events(
     max_price: float | None = Query(default=None, ge=0),
     q: str | None = Query(default=None),
     include_past: bool = Query(default=False),
+    annual_only: bool = Query(default=False),
     _current_user: User = Depends(get_current_user),
     event_service: EventService = Depends(get_event_service),
 ) -> list[EventPublic]:
-    """Search upcoming events by name, venue, category, date range, or price range."""
+    """Search upcoming events by name, venue, category, date range, price, or annual flag."""
     criteria = EventSearchCriteria(
         name=name,
         venue=venue,
@@ -69,6 +70,7 @@ def search_events(
         max_price=max_price,
         query=q,
         include_past=include_past,
+        annual_only=annual_only,
     )
     return event_service.search_events(criteria)
 
@@ -94,10 +96,11 @@ def get_recommended_events(
     venue: str | None = Query(default=None),
     max_price: float | None = Query(default=None, ge=0),
     tickets: int = Query(default=1, ge=1, le=50),
+    include_diversity_slot: bool = Query(default=True),
     current_user: User = Depends(get_current_user),
     rec_service: RecommendationService = Depends(get_recommendation_service),
 ) -> list[RecommendedEvent]:
-    """Recommend upcoming events by preferences, subscriptions, and tickets."""
+    """Recommend upcoming events by preferences, subscriptions, diversity, and tickets."""
     return rec_service.recommend_for_user(
         user_id=current_user.id,
         limit=limit,
@@ -105,6 +108,7 @@ def get_recommended_events(
         venue=venue,
         max_price=max_price,
         tickets=tickets,
+        include_diversity_slot=include_diversity_slot,
     )
 
 
@@ -133,6 +137,7 @@ def create_event(
         organizer_service.link_event_and_announce(
             organizer_id=payload.organizer_id, event_id=created.id, is_new=True
         )
+        return event_service.get_event(created.id)
     return created
 
 
@@ -152,6 +157,7 @@ def update_event(
         organizer_service.link_event_and_announce(
             organizer_id=payload.organizer_id, event_id=updated.id, is_new=False
         )
+        return event_service.get_event(updated.id)
     else:
         price_label = "Free" if updated.ticket_price == 0 else f"INR {int(updated.ticket_price)}"
         organizer_service.record_event_lifecycle_update(
@@ -180,6 +186,7 @@ def delete_event(
 def book_event_tickets(
     event_id: int,
     payload: BookTicketsRequest,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     current_user: User = Depends(get_current_user),
     booking_service: BookingService = Depends(get_booking_service),
 ) -> BookingPublic:
@@ -188,6 +195,7 @@ def book_event_tickets(
         user_id=current_user.id,
         event_id=event_id,
         tickets=payload.tickets,
+        idempotency_key=idempotency_key,
     )
 
 

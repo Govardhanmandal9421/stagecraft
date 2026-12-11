@@ -4,7 +4,7 @@ import type { StorySection } from "../hooks/useScrollProgress";
 import type { User } from "../types/api";
 import { Button } from "./ui/Button";
 
-export type ActiveTab = "events" | "bookings" | "admin";
+export type ActiveTab = "events" | "bookings" | "profile" | "admin";
 
 interface NavbarProps {
   user: User;
@@ -130,12 +130,22 @@ export function Navbar({
           Book now
         </Button>
 
-        <div className="max-lg:hidden flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs">
+        <button
+          type="button"
+          onClick={() => handleNavTab("profile")}
+          aria-current={activeTab === "profile" ? "page" : undefined}
+          aria-label="Open User Profile and Preferences"
+          className={`max-lg:hidden flex items-center gap-2 rounded-full border px-3 py-1 text-xs transition ${
+            activeTab === "profile"
+              ? "border-accent bg-accent/20 text-accent"
+              : "border-white/15 bg-white/10 text-white hover:border-accent"
+          }`}
+        >
           {user.role === "admin" && (
             <ShieldCheck className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
           )}
-          <span className="max-w-[130px] truncate font-medium text-white">{user.name}</span>
-        </div>
+          <span className="max-w-[130px] truncate font-medium">{user.name}</span>
+        </button>
 
         <button
           type="button"
@@ -184,6 +194,15 @@ export function Navbar({
               }`}
             >
               My Bookings
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavTab("profile")}
+              className={`min-h-[44px] rounded-lg px-3 text-left text-sm ${
+                activeTab === "profile" ? "bg-white/15 font-semibold text-white" : "text-white/80"
+              }`}
+            >
+              Profile &amp; Preferences
             </button>
             {user.role === "admin" && (
               <button

@@ -1,109 +1,78 @@
 # StageCraft Test & Verification Report
 
 **Run Date:** December 11, 2026  
-**Candidate:** Govardhan Sudhakar Mandal  
 
 ## Summary
 
 | Check | Scope | Result | Notes |
 | --- | --- | --- | --- |
-| Backend Unit & Integration Suite | `pytest --cov=app --cov-report=term-missing` | **32 / 32 passed** (17.33s) | Real persistent file-backed SQLite DB per test (`tmp_path`) |
-| Backend Coverage | `app/` (22 modules, 1,077 statements) | **93% total coverage** | 100% on routers, models, `auth_service`, `booking_service`, `seed_service` |
-| Backend Linter | `ruff check app tests` | **0 errors** | Rules: `E`, `F`, `I`, `W`, `B`, `UP` |
-| Containerized Backend Suite | `docker compose exec -T backend pytest -q` | **32 / 32 passed** (12.14s) | Linux Python 3.12 container (`postgres:16-alpine` + `FastAPI`) |
-| Frontend Component Suite | `vitest run` | **5 / 5 passed** (5.64s) | React Testing Library + jsdom |
-| Frontend Type Check & Build | `tsc -b && vite build` | **Passed** (5.06s) | 1,586 modules transformed cleanly |
-| Live Containerized E2E Smoke | Playwright headless Chrome on `http://localhost:3000` | **Passed (`ZERO_CONSOLE_ERRORS`)** | Verified Auth, Dashboard, Booking + SVG QR Pass, My Bookings, Admin Studio |
+| Backend Unit & Integration Suite | `pytest --cov=app --cov-report=term-missing` | **44 / 44 passed** (35.88s) | Isolated persistent file-backed SQLite DB per test (`tmp_path`) |
+| Backend Coverage | `app/` (27 modules, 1,798 statements) | **93% total coverage** | 100% on `auth`, `bookings`, `analytics`, `profile`, `models`, `interfaces`, `auth_service` |
+| Backend Linter & Format | `ruff check app tests` & `ruff format` | **0 errors** | Rules: `E`, `F`, `I`, `W`, `B`, `UP` |
+| Containerized Backend Suite | `docker compose exec -T backend pytest -q` | **44 / 44 passed** (35.24s) | Linux Python 3.12 container (`postgres:16-alpine` + `FastAPI`) |
+| Frontend Component Suite | `vitest run --run` | **30 / 30 passed** (7.98s) | 9 test suites using React Testing Library + jsdom |
+| Frontend Type Check & Build | `tsc --noEmit` & `tsc -b && vite build` | **Passed** (7.58s) | 1,600 modules (`307.71 kB` JS, `53.16 kB` CSS) |
+| Live Containerized E2E Smoke | Playwright headless Chrome on `http://localhost:3000` | **Passed (`0 console / page / 5xx errors`)** | Checked `1440px` & `360px` zero horizontal overflow across Auth, Story, Annual Classics, Joint Committees, Bot, Booking Pass, Profile, My Bookings, and Admin QR Check-In |
 
 ---
 
-## Backend Test Cases (32 Passed)
+## Backend Test Coverage (44 Passed across 10 Test Modules)
 
-### 1. Health (`tests/test_health.py`)
-- `test_health_endpoint_returns_ok` — `PASSED`
-
-### 2. Authentication & Security (`tests/test_auth.py`)
-- `test_register_user_succeeds_and_returns_jwt` — `PASSED`
-- `test_register_prevents_self_elevation_to_admin` — `PASSED`
-- `test_register_duplicate_email_is_rejected_case_insensitively` — `PASSED`
-- `test_register_rejects_invalid_email_or_short_password` — `PASSED`
-- `test_login_with_valid_credentials_returns_token` — `PASSED`
-- `test_login_invalid_credentials_returns_401` — `PASSED`
-- `test_auth_me_requires_valid_bearer_token` — `PASSED`
-- `test_expired_jwt_token_is_rejected` — `PASSED`
-
-### 3. Event Catalog, Search & RBAC (`tests/test_events.py`)
-- `test_events_endpoints_require_authentication` — `PASSED`
-- `test_only_admin_can_create_update_and_delete_events` — `PASSED`
-- `test_create_event_enforces_unique_event_code` — `PASSED`
-- `test_update_event_allows_same_code_but_rejects_other_events_code` — `PASSED`
-- `test_get_events_returns_only_upcoming_events_sorted_by_date` — `PASSED`
-- `test_search_events_filters_by_name_venue_category_date_and_price` — `PASSED`
-- `test_delete_event_removes_it_from_catalog` — `PASSED`
-- `test_event_validation_and_search_bounds` — `PASSED`
-
-### 4. Bookings, Price Lock & Cancellations (`tests/test_bookings.py`)
-- `test_booking_endpoints_require_authentication` — `PASSED`
-- `test_book_tickets_decrements_seats_and_stores_price_snapshot` — `PASSED`
-- `test_book_rejects_invalid_ticket_counts_and_preserves_seats` — `PASSED`
-- `test_cannot_book_past_event` — `PASSED`
-- `test_add_seats_is_admin_only_and_increases_inventory` — `PASSED`
-- `test_cancel_booking_restores_seats_and_blocks_double_cancel_or_other_users` — `PASSED`
-- `test_cannot_cancel_booking_after_event_starts` — `PASSED`
-
-### 5. Concurrency & Cascade Integrity (`tests/test_concurrency.py`)
-- `test_delete_event_cascades_associated_bookings` — `PASSED`
-- `test_concurrent_bookings_never_oversell_remaining_seats` — `PASSED` (8 parallel threads racing for 3 seats -> exactly 3 `booked` and 5 `ConflictError`, `seats_available == 0`)
-
-### 6. NLP Smart Search, Recommendations & Demand Analytics (`tests/test_intelligence.py`)
-- `test_smart_search_parses_natural_language_constraints` — `PASSED`
-- `test_smart_search_handles_relative_dates_and_price_ranges` — `PASSED`
-- `test_recommendations_prioritize_user_category_and_venue_affinity` — `PASSED`
-- `test_admin_analytics_computes_revenue_cancellations_and_sellout_risk` — `PASSED`
-- `test_smart_search_handles_free_cheap_and_weekend_phrases` — `PASSED`
-- `test_seed_demo_data_is_idempotent` — `PASSED`
-
----
-
-## Backend Code Coverage Breakdown
+- `tests/test_health.py` (1): Health check endpoint
+- `tests/test_auth.py` (8): User registration, anti-elevation guard, case-insensitive duplicate rejection, validation, login, JWT verification & expiry
+- `tests/test_events.py` (8): Authentication enforcement, Admin RBAC CRUD, case-insensitive `event_code` collision (409), chronological upcoming filter, multi-criteria search & bounds
+- `tests/test_bookings.py` (7): Auth protection, ticket reservation + price snapshot lock, invalid count guards, past-event guard, admin seat replenishment, owner-only cancellation before start + double-cancel rejection
+- `tests/test_concurrency.py` (2): Cascade event deletion and 8-thread concurrent booking contention race protection
+- `tests/test_intelligence.py` (6): Deterministic NLP smart search parsing, relative dates/price ranges, affinity recommendations, revenue analytics & sell-out risk alerts, idempotent seeder
+- `tests/test_organizers.py` (4): Organising committee & partner firm RBAC creation, subscription auto-feed posts, ticket-count recommendations, idempotent seeding
+- `tests/test_profile_ai.py` (3): Profile preferences CRUD, cold-start scoring, Privacy-by-Design history opt-out switch, role summary stats
+- `tests/test_committees_annual.py` (3): Many-to-many joint committee partner firms, Annual Flagship series metadata & `?annual_only=true` filter, Committee Performance Leaderboard analytics
+- `tests/test_checkin_idempotency.py` (2): `Idempotency-Key` safe replay & mismatch rejection (409), Admin QR Gate Check-In (`valid`, duplicate `checked_in`, `cancelled`, `not_found`)
 
 ```text
 Name                                     Stmts   Miss  Cover   Missing
 ----------------------------------------------------------------------
-app\api\dependencies.py                     44      1    98%   86
+app\api\dependencies.py                     50      1    98%   99
 app\api\routers\analytics.py                 9      0   100%
 app\api\routers\auth.py                     15      0   100%
-app\api\routers\bookings.py                 12      0   100%
-app\api\routers\events.py                   42      0   100%
-app\core\config.py                          37      2    95%   42, 44
-app\core\database.py                        36     10    72%   45-47, 53-60, 65-69
+app\api\routers\bookings.py                 15      0   100%
+app\api\routers\events.py                   59      3    95%   154, 157-160
+app\api\routers\organizers.py               24      1    96%   89
+app\api\routers\profile.py                  15      0   100%
+app\core\config.py                          38      2    95%   45, 47
+app\core\database.py                        36     10    72%   46-48, 54-61, 66-70
 app\core\exceptions.py                       9      0   100%
 app\core\security.py                        40      2    95%   51-52
-app\domain\models.py                        47      0   100%
-app\domain\schemas.py                      216     12    94%   33, 91, 99, 129, 132, 138-140, 146, 152-154
-app\main.py                                 39      2    95%   49-50
+app\domain\models.py                       122      0   100%
+app\domain\schemas.py                      363     14    96%   ...
+app\main.py                                 57     14    75%   51-52, 86-102
 app\repositories\booking_repo.py            66      6    91%   36, 87-88, 99, 114-115
-app\repositories\event_repo.py              58      2    97%   74-75
+app\repositories\event_repo.py              61      2    97%   79-80
 app\repositories\interfaces.py               7      0   100%
 app\repositories\user_repo.py               17      0   100%
-app\services\analytics_service.py           64      4    94%   91, 107-109
+app\services\analytics_service.py           95      1    99%   166
 app\services\auth_service.py                25      0   100%
-app\services\booking_service.py             25      0   100%
-app\services\event_service.py               58      6    90%   46, 72, 82, 95-97
-app\services\nlp_search_service.py         114     21    82%   164, 229-230, 236-238, 246-247, 249-252, 254-257, 261, 275-277, 305
-app\services\recommendation_service.py      63      3    95%   36, 108-109
-app\services\seed_service.py                34      0   100%
+app\services\booking_service.py             68      7    90%   88-89, 102, 158-163
+app\services\event_service.py              109     11    90%   ...
+app\services\nlp_search_service.py         114     21    82%   ...
+app\services\organizer_service.py          132     20    85%   ...
+app\services\profile_service.py             40      5    88%   47, 73-76
+app\services\recommendation_service.py     132      6    95%   80, 163, 168, 246-248
+app\services\seed_service.py                80      1    99%   312
 ----------------------------------------------------------------------
-TOTAL                                     1077     71    93%
+TOTAL                                     1798    127    93%
 ```
 
 ---
 
-## Frontend Vitest Suite (5 Passed)
+## Frontend Vitest Suites (30 Passed across 9 Suites)
 
-`src/__tests__/App.test.tsx`:
-1. `renders login and registration tabs when unauthenticated` — `PASSED`
-2. `displays events, disables booking for sold-out or past events, and calculates total` — `PASSED`
-3. `renders My Bookings with cancel button only for cancellable bookings` — `PASSED`
-4. `exposes Admin Studio and demand analytics when authenticated as admin` — `PASSED`
-5. `interprets NLP smart search prompt chips and renders digital QR e-ticket after booking` — `PASSED`
+- `src/__tests__/step1ThemeAndPieces.test.tsx` (4 tests)
+- `src/__tests__/step2AuthAndNav.test.tsx` (2 tests)
+- `src/__tests__/step3HomeStory.test.tsx` (4 tests)
+- `src/__tests__/step4RailAndBot.test.tsx` (5 tests)
+- `src/__tests__/step5And6DialogsStudio.test.tsx` (4 tests)
+- `src/__tests__/step7ProfileAndResponsibleAI.test.tsx` (2 tests)
+- `src/__tests__/step8CommitteesAndAnnual.test.tsx` (2 tests)
+- `src/__tests__/step9BotAndCheckIn.test.tsx` (2 tests)
+- `src/__tests__/App.test.tsx` (5 tests)

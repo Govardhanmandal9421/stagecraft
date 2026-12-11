@@ -94,7 +94,7 @@ echo   STAGECRAFT DOCKER STACK IS LIVE!
 echo   App UI       : http://localhost:3000
 echo   API Docs     : http://localhost:8000/docs
 echo.
-echo   Demo Attendee: govardhan@stagecraft.dev  /  User@123!
+echo   Demo Attendee: attendee@stagecraft.dev   /  User@123!
 echo   Demo Admin   : admin@stagecraft.dev      /  Admin@123!
 echo ============================================================================
 echo.
@@ -157,7 +157,7 @@ echo   STAGECRAFT DEV MODE IS LIVE!
 echo   Dev UI       : http://localhost:5173  (Instant Hot Reload)
 echo   API Docs     : http://localhost:8000/docs
 echo.
-echo   Demo Attendee: govardhan@stagecraft.dev  /  User@123!
+echo   Demo Attendee: attendee@stagecraft.dev   /  User@123!
 echo   Demo Admin   : admin@stagecraft.dev      /  Admin@123!
 echo ============================================================================
 echo.

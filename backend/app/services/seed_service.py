@@ -9,7 +9,9 @@ from app.core.config import Settings
 from app.core.security import BcryptPasswordHasher
 from app.domain.models import (
     Booking,
+    CommitteeFirmLink,
     Event,
+    EventSeriesMetadata,
     Organizer,
     OrganizerEvent,
     OrganizerPost,
@@ -218,8 +220,14 @@ def seed_demo_data(session: Session, settings: Settings) -> None:
 def _seed_organizers_and_links(session: Session, attendee: User) -> None:
     """Idempotently seed committees, event firms, hosted links, and subscriber feed."""
     org_count = session.scalar(select(func.count()).select_from(Organizer)) or 0
-    if org_count > 0:
-        return
+    if org_count == 0:
+        _create_default_organizers_and_links(session, attendee)
+
+    _seed_joint_committee_links_and_annual_series(session)
+
+
+def _create_default_organizers_and_links(session: Session, attendee: User) -> None:
+    """Create initial committees, partner firms, event ownership links, and feed."""
 
     organizers = [
         Organizer(
@@ -283,9 +291,7 @@ def _seed_organizers_and_links(session: Session, attendee: User) -> None:
         session.refresh(org)
 
     by_slug = {o.slug: o for o in organizers}
-    events_by_code = {
-        ev.event_code: ev for ev in session.scalars(select(Event)).all()
-    }
+    events_by_code = {ev.event_code: ev for ev in session.scalars(select(Event)).all()}
 
     assignments = [
         ("SC-CONF-201", "pune-craft-tech-guild", "new_event"),
@@ -332,3 +338,55 @@ def _seed_organizers_and_links(session: Session, attendee: User) -> None:
         ]
     )
     session.commit()
+
+
+def _seed_joint_committee_links_and_annual_series(session: Session) -> None:
+    """Idempotently seed joint committee-firm alliances and recurring annual flagship metadata."""
+    by_slug = {o.slug: o for o in session.scalars(select(Organizer)).all()}
+    events_by_code = {ev.event_code: ev for ev in session.scalars(select(Event)).all()}
+
+    alliance_count = session.scalar(select(func.count()).select_from(CommitteeFirmLink)) or 0
+    if alliance_count == 0 and by_slug:
+        joint_links = [
+            ("bombay-stage-committee", "horizon-live-firm", "Arena Acoustic Partner"),
+            ("bombay-stage-committee", "apex-foundry-firm", "Stage Lighting & Digital Pass"),
+            ("bombay-stage-committee", "deccan-endurance-firm", "Venue Crowd Operations"),
+            ("pune-craft-tech-guild", "apex-foundry-firm", "Hands-On Lab Delivery"),
+            ("pune-craft-tech-guild", "horizon-live-firm", "Keynote AV Staging"),
+            ("opensource-community-collective", "apex-foundry-firm", "Cloud Sandbox Partner"),
+            ("opensource-community-collective", "deccan-endurance-firm", "Campus Logistics"),
+        ]
+        for comm_slug, firm_slug, role in joint_links:
+            comm = by_slug.get(comm_slug)
+            firm = by_slug.get(firm_slug)
+            if comm is not None and firm is not None:
+                session.add(
+                    CommitteeFirmLink(
+                        committee_id=comm.id,
+                        firm_id=firm.id,
+                        role_in_alliance=role,
+                    )
+                )
+        session.commit()
+
+    series_count = session.scalar(select(func.count()).select_from(EventSeriesMetadata)) or 0
+    if series_count == 0 and events_by_code:
+        annual_specs = [
+            ("SC-CONF-201", True, 4, "craft-tdd-summit", 94.2),
+            ("SC-CON-104", True, 5, "moonlight-symphony", 96.5),
+            ("SC-CONF-215", True, 3, "genai-practitioner-summit", 91.8),
+            ("SC-SPT-402", True, 6, "deccan-midnight-run", 97.1),
+        ]
+        for code, is_annual, edition, slug, past_pct in annual_specs:
+            ev = events_by_code.get(code)
+            if ev is not None:
+                session.add(
+                    EventSeriesMetadata(
+                        event_id=ev.id,
+                        is_annual=is_annual,
+                        edition_number=edition,
+                        series_slug=slug,
+                        past_avg_attendance_pct=past_pct,
+                    )
+                )
+        session.commit()

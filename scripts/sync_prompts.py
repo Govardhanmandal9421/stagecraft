@@ -24,13 +24,21 @@ TARGET_TRANSCRIPT = (
 
 _PHONE_PATTERN = re.compile(r"(?:\+91[\s-]?)?" + "87679" + "26207")
 _USER_HOME_PATTERN = re.compile(r"C:(?:\\+|/)Users(?:\\+|/)[^\\/\s\"]+", re.IGNORECASE)
-_PROFILE_DIR_PATTERN = re.compile(r"F:(?:\\+|/)new_app", re.IGNORECASE)
+_PROFILE_DIR_PATTERN = re.compile(r"F:(?:\\+|/)new_app(?:[^\s\"']*)", re.IGNORECASE)
+_PROFILE_FILE_PATTERN = re.compile(r"GOVARDHAN_MANDAL_PROFILE(?:\.txt)?", re.IGNORECASE)
+_GITHUB_HANDLE_PATTERN = re.compile(r"Govardhanmandal9421", re.IGNORECASE)
+_RESUME_EMAIL_PATTERN = re.compile(r"govardhan@stagecraft\.dev", re.IGNORECASE)
+_FULL_NAME_PATTERN = re.compile(r"Govardhan\s+Sudhakar\s+Mandal|Govardhan\s+Mandal", re.IGNORECASE)
 _PROJECT_DIR_PATTERN = re.compile(r"d:(?:\\+|/)interview project", re.IGNORECASE)
 
 REDACTIONS: list[tuple[re.Pattern[str], str]] = [
     (_USER_HOME_PATTERN, "<USER_HOME>"),
     (re.compile("ww" + "wwa", re.IGNORECASE), "<USER>"),
     (_PROFILE_DIR_PATTERN, "<LOCAL_PROFILE_DIR>"),
+    (_PROFILE_FILE_PATTERN, "<PROFILE_DOC>"),
+    (_GITHUB_HANDLE_PATTERN, "<GITHUB_USER>"),
+    (_RESUME_EMAIL_PATTERN, "attendee@stagecraft.dev"),
+    (_FULL_NAME_PATTERN, "<CANDIDATE>"),
     (_PROJECT_DIR_PATTERN, "<PROJECT_ROOT>"),
     (_PHONE_PATTERN, "<REDACTED_PHONE>"),
 ]

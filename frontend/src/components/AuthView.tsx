@@ -41,7 +41,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
       setEmail("admin@stagecraft.dev");
       setPassword("Admin@123!");
     } else {
-      setEmail("govardhan@stagecraft.dev");
+      setEmail("attendee@stagecraft.dev");
       setPassword("User@123!");
     }
   }
@@ -102,7 +102,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
               </Button>
             </div>
             <p className="font-mono text-[11px] text-stage-muted">
-              Attendee: govardhan@stagecraft.dev • Admin: admin@stagecraft.dev
+              Attendee: attendee@stagecraft.dev • Admin: admin@stagecraft.dev
             </p>
           </div>
         </section>
@@ -173,7 +173,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                   minLength={2}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Govardhan Mandal"
+                  placeholder="Aarav Mehta"
                   className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/20 bg-white/5 px-3.5 py-2.5 text-sm text-white placeholder:text-stage-muted/60"
                 />
               </div>

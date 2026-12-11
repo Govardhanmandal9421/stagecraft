@@ -7,6 +7,7 @@ import {
   eventsApi,
   getStoredToken,
   organizersApi,
+  profileApi,
   setStoredToken,
 } from "./api/client";
 import { AdminStudio } from "./components/AdminStudio";
@@ -17,6 +18,7 @@ import { HomeStory } from "./components/HomeStory";
 import { MyBookingsView } from "./components/MyBookingsView";
 import { Navbar, type ActiveTab } from "./components/Navbar";
 import { OrganizersShowcase } from "./components/OrganizersShowcase";
+import { ProfileView } from "./components/ProfileView";
 import { StageCraftBotDrawer } from "./components/StageCraftBotDrawer";
 import { TicketPassModal } from "./components/TicketPassModal";
 import type { StorySection } from "./hooks/useScrollProgress";
@@ -28,8 +30,10 @@ import type {
   EventPayload,
   OrganizerItem,
   OrganizerPostItem,
+  ProfileSummary,
   RecommendedEvent,
   User,
+  UserPreferencesUpdate,
 } from "./types/api";
 
 export default function App() {
@@ -54,6 +58,7 @@ export default function App() {
   const [togglingOrgId, setTogglingOrgId] = useState<number | null>(null);
   const [hostFilter, setHostFilter] = useState<OrganizerItem | null>(null);
   const [draftConcept, setDraftConcept] = useState<EventPayload | null>(null);
+  const [profileSummary, setProfileSummary] = useState<ProfileSummary | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -71,19 +76,22 @@ export default function App() {
   const refreshAllData = useCallback(async (currentUser: User) => {
     setLoadingData(true);
     try {
-      const [upcomingList, recList, myBookingList, orgList, feedList] = await Promise.all([
-        eventsApi.list(false),
-        eventsApi.recommendations().catch(() => []),
-        bookingsApi.mine(),
-        organizersApi.list().catch(() => []),
-        organizersApi.feed().catch(() => []),
-      ]);
+      const [upcomingList, recList, myBookingList, orgList, feedList, profSummary] =
+        await Promise.all([
+          eventsApi.list(false),
+          eventsApi.recommendations().catch(() => []),
+          bookingsApi.mine(),
+          organizersApi.list().catch(() => []),
+          organizersApi.feed().catch(() => []),
+          profileApi.summary().catch(() => null),
+        ]);
       setCatalogEvents(upcomingList);
       setEvents(upcomingList);
       setRecommendations(recList);
       setBookings(myBookingList);
       setOrganizers(orgList);
       setOrganizerFeed(feedList);
+      setProfileSummary(profSummary);
 
       if (currentUser.role === "admin") {
         const [allEv, summary] = await Promise.all([
@@ -137,6 +145,7 @@ export default function App() {
     setOrganizerFeed([]);
     setHostFilter(null);
     setDraftConcept(null);
+    setProfileSummary(null);
     setAnalytics(null);
     setToast(null);
     setActiveTab("events");
@@ -175,9 +184,20 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "auto" });
   }
 
-  async function handleConfirmBooking(eventId: number, tickets: number) {
+  async function handleSavePreferences(payload: UserPreferencesUpdate) {
     if (!user) return;
-    const created = await eventsApi.book(eventId, tickets);
+    await profileApi.updatePreferences(payload);
+    showToast("Saved discovery preferences & privacy settings.");
+    await refreshAllData(user);
+  }
+
+  async function handleConfirmBooking(
+    eventId: number,
+    tickets: number,
+    idempotencyKey?: string
+  ) {
+    if (!user) return;
+    const created = await eventsApi.book(eventId, tickets, idempotencyKey);
     setBookingTarget(null);
     setFreshBookingPass(created);
     showToast(`Confirmed ${tickets} ticket(s) • Ref ${created.booking_reference}`);
@@ -281,6 +301,14 @@ export default function App() {
             loading={loadingData}
             onCancelBooking={handleCancelBooking}
             onBrowseEvents={() => setActiveTab("events")}
+          />
+        )}
+
+        {activeTab === "profile" && (
+          <ProfileView
+            summary={profileSummary}
+            loading={loadingData}
+            onSavePreferences={handleSavePreferences}
           />
         )}
 

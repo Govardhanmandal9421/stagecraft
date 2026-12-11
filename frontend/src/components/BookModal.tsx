@@ -8,7 +8,14 @@ interface BookModalProps {
   event: EventItem;
   initialTickets?: number;
   onClose: () => void;
-  onConfirm: (eventId: number, tickets: number) => Promise<void>;
+  onConfirm: (eventId: number, tickets: number, idempotencyKey?: string) => Promise<void>;
+}
+
+function generateIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `sc-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 /**
@@ -22,6 +29,17 @@ export function BookModal({ event, initialTickets = 1, onClose, onConfirm }: Boo
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(() => generateIdempotencyKey());
+
+  function updateTickets(nextCount: number) {
+    const clamped = Math.max(1, Math.min(maxAllowed, nextCount));
+    setTickets((prev) => {
+      if (prev !== clamped) {
+        setIdempotencyKey(generateIdempotencyKey());
+      }
+      return clamped;
+    });
+  }
 
   const totalCost = event.ticket_price * tickets;
 
@@ -42,7 +60,7 @@ export function BookModal({ event, initialTickets = 1, onClose, onConfirm }: Boo
     setError(null);
     setSubmitting(true);
     try {
-      await onConfirm(event.id, tickets);
+      await onConfirm(event.id, tickets, idempotencyKey);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not complete reservation.");
       setSubmitting(false);
@@ -100,6 +118,25 @@ export function BookModal({ event, initialTickets = 1, onClose, onConfirm }: Boo
                 <MapPin className="h-3.5 w-3.5 text-accent" />
                 {event.venue}
               </p>
+              {event.organizer_name && (
+                <p className="pt-1 text-[11px] text-white/85">
+                  Presented by <span className="font-semibold text-white">{event.organizer_name}</span>
+                  {event.committee_partner_firms && event.committee_partner_firms.length > 0 && (
+                    <span className="text-stage-muted">
+                      {" "}
+                      in joint alliance with {event.committee_partner_firms.join(", ")}
+                    </span>
+                  )}
+                </p>
+              )}
+              {event.is_annual && (
+                <p className="inline-flex rounded-full bg-accent/20 px-2.5 py-0.5 text-[10px] font-bold text-accent">
+                  Annual Flagship{event.edition_number ? ` • Edition #${event.edition_number}` : ""}
+                  {event.past_avg_attendance_pct != null
+                    ? ` • ${event.past_avg_attendance_pct}% Avg Occupancy`
+                    : ""}
+                </p>
+              )}
             </div>
           </div>
 
@@ -124,7 +161,7 @@ export function BookModal({ event, initialTickets = 1, onClose, onConfirm }: Boo
               <button
                 type="button"
                 aria-label="Decrease tickets"
-                onClick={() => setTickets((q) => Math.max(1, q - 1))}
+                onClick={() => updateTickets(tickets - 1)}
                 className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
               >
                 <Minus className="h-4 w-4" />
@@ -136,13 +173,13 @@ export function BookModal({ event, initialTickets = 1, onClose, onConfirm }: Boo
                 max={maxAllowed}
                 step={1}
                 value={tickets}
-                onChange={(e) => setTickets(Math.max(1, Number(e.target.value) || 1))}
+                onChange={(e) => updateTickets(Number(e.target.value) || 1)}
                 className="w-16 rounded-xl border border-white/15 bg-black/50 py-2 text-center font-mono text-lg font-bold text-white tabular-nums outline-none focus:border-accent"
               />
               <button
                 type="button"
                 aria-label="Increase tickets"
-                onClick={() => setTickets((q) => Math.min(maxAllowed, q + 1))}
+                onClick={() => updateTickets(tickets + 1)}
                 className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
               >
                 <Plus className="h-4 w-4" />

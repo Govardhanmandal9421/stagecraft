@@ -2,16 +2,20 @@ import type {
   AnalyticsSummary,
   AuthResponse,
   BookingItem,
+  BookingVerifyResponse,
   EventItem,
   EventPayload,
   OrganizerItem,
   OrganizerPostItem,
+  ProfileSummary,
   RecommendationParams,
   RecommendedEvent,
   SearchFilterParams,
   SmartSearchResponse,
   SubscriptionStatus,
   User,
+  UserPreferences,
+  UserPreferencesUpdate,
 } from "../types/api";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
@@ -98,6 +102,7 @@ export const eventsApi = {
       endDt.setHours(23, 59, 59, 999);
       params.set("end_date", endDt.toISOString());
     }
+    if (filters.annual_only) params.set("annual_only", "true");
     const qs = params.toString();
     return request<EventItem[]>(qs ? `/events/search?${qs}` : "/events");
   },
@@ -131,9 +136,14 @@ export const eventsApi = {
       method: "DELETE",
     });
   },
-  book(eventId: number, tickets: number): Promise<BookingItem> {
+  book(eventId: number, tickets: number, idempotencyKey?: string): Promise<BookingItem> {
+    const headers: Record<string, string> = {};
+    if (idempotencyKey) {
+      headers["Idempotency-Key"] = idempotencyKey;
+    }
     return request<BookingItem>(`/events/${eventId}/book`, {
       method: "POST",
+      headers,
       body: JSON.stringify({ tickets }),
     });
   },
@@ -152,6 +162,12 @@ export const bookingsApi = {
   cancel(bookingId: number): Promise<BookingItem> {
     return request<BookingItem>(`/bookings/${bookingId}/cancel`, {
       method: "POST",
+    });
+  },
+  verify(bookingReference: string): Promise<BookingVerifyResponse> {
+    return request<BookingVerifyResponse>("/bookings/verify", {
+      method: "POST",
+      body: JSON.stringify({ booking_reference: bookingReference }),
     });
   },
 };
@@ -188,5 +204,20 @@ export const organizersApi = {
       method: "POST",
       body: JSON.stringify(payload),
     });
+  },
+};
+
+export const profileApi = {
+  getPreferences(): Promise<UserPreferences> {
+    return request<UserPreferences>("/profile/preferences");
+  },
+  updatePreferences(payload: UserPreferencesUpdate): Promise<UserPreferences> {
+    return request<UserPreferences>("/profile/preferences", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  },
+  summary(): Promise<ProfileSummary> {
+    return request<ProfileSummary>("/profile/summary");
   },
 };
