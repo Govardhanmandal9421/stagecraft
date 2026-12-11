@@ -29,6 +29,7 @@ data/
 
 # Local reference docs, personal improvement notes & git bundles
 _reference_docs/
+design/
 Event Ticket Booking System Incubyte Assessment.pdf
 summary.txt
 *.bundle

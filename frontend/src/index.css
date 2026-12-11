@@ -2,25 +2,514 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --acc: #ffb21e;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --focus-ring: #2997ff;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
   }
 
   body {
-    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
-    background-color: #faf9f5;
-    color: #0f172a;
+    background-color: #000000;
+    color: #f5f5f7;
+    font-family: "Poppins", system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.55;
+    overflow-x: clip;
+    transition: background-color 0.6s ease, color 0.6s ease;
+  }
+
+  body.light {
+    background-color: #fbfbfd;
+    color: #1d1d1f;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 3px;
   }
 }
 
+.sc-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-reveal {
+  opacity: 0;
+  transform: translateY(60px);
+  transition: opacity 1s var(--ease), transform 1s var(--ease);
+}
+
+.sc-reveal.in {
+  opacity: 1;
+  transform: none;
+}
+
+/* Prototype Hero & 3D Floating Passes */
+.sc-hero {
+  height: 100svh;
+  min-height: 640px;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  padding: 60px max(24px, calc(50% - 560px)) 0;
+  background-color: #000000;
+  background-image:
+    radial-gradient(90% 70% at 68% 35%, rgba(169, 180, 196, 0.24), rgba(10, 11, 14, 0.72) 48%, rgba(0, 0, 0, 0.96) 85%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.58) 54%, rgba(0, 0, 0, 0.35) 100%),
+    url("/images/stage-backdrop.jpg");
+  background-position: center;
+  background-size: cover;
+  color: #ffffff;
+}
+
+.sc-hero-title {
+  font-size: clamp(40px, 6vw, 82px);
+  animation: sc-up 1.2s var(--ease) both;
+}
+
+.sc-hero-copy {
+  margin: 18px 0 28px;
+  color: #e2e5ea;
+  max-width: 28ch;
+  animation: sc-up 1.2s 0.1s var(--ease) both;
+}
+
+.sc-hero-cta {
+  animation: sc-up 1.2s 0.2s var(--ease) both;
+}
+
+.sc-stack {
+  position: relative;
+  height: 460px;
+  perspective: 1100px;
+  transform: translateY(calc(var(--y, 0) * 120px)) scale(calc(1 - var(--y, 0) * 0.18));
+}
+
+.sc-pass {
+  position: absolute;
+  top: 30px;
+  width: 230px;
+  height: 400px;
+  border-radius: 28px;
+  overflow: hidden;
+  box-shadow: 0 50px 80px #000b, inset 0 0 0 1px #fff3;
+  background: #16171b;
+  color: #f5f5f7;
+  animation: sc-float 7s ease-in-out infinite, sc-up 1.4s var(--ease);
+}
+
+.sc-pass-media {
+  width: 100%;
+  height: 68%;
+  display: block;
+}
+
+.sc-pass-meta {
+  padding: 14px 18px;
+  font-size: 13px;
+  color: #a1a1a6;
+}
+
+.sc-pass-meta b {
+  display: block;
+  font-size: 20px;
+  color: #ffffff;
+  font-weight: 600;
+  line-height: 1.15;
+  margin-bottom: 4px;
+}
+
+.sc-pass-left {
+  left: 10%;
+  rotate: y 24deg;
+}
+
+.sc-pass-right {
+  left: 52%;
+  top: 0;
+  rotate: y -22deg;
+  animation-delay: -3s, 0s;
+}
+
+.sc-pass-single {
+  left: 50%;
+  top: 15px;
+  margin-left: -115px;
+  rotate: y 12deg;
+}
+
+/* Bento Season Line-up */
+.sc-head {
+  text-align: center;
+  padding: 130px 20px 50px;
+  font-size: clamp(34px, 5.5vw, 68px);
+}
+
+.sc-wrap {
+  max-width: 1040px;
+  margin: auto;
+  padding: 0 18px;
+}
+
+.sc-bento {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 14px;
+}
+
+.sc-tile {
+  height: 320px;
+  position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #161617;
+  text-align: center;
+  color: #ffffff;
+  padding: 0;
+}
+
+.sc-tile-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: scale 1.2s var(--ease);
+}
+
+.sc-tile:hover:not(:disabled) .sc-tile-art {
+  scale: 1.08;
+}
+
+.sc-tile-label {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: 18px 14px 50px;
+  background: linear-gradient(#000d, transparent);
+  font-weight: 600;
+  font-size: 19px;
+}
+
+.sc-tile-label small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 400;
+  color: #e2e5ea;
+}
+
+.sc-tile-plus {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fffd;
+  color: #000000;
+  font: 600 22px/34px "Poppins", sans-serif;
+}
+
+/* Pinned "Lights down." Reveal */
+.sc-pin {
+  height: 280vh;
+  position: relative;
+}
+
+.sc-stick {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.sc-stick-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  clip-path: inset(
+    calc((1 - var(--a, 0)) * 30%) calc((1 - var(--a, 0)) * 34%)
+      round calc((1 - var(--a, 0)) * 40px)
+  );
+  scale: calc(1.25 - var(--a, 0) * 0.25);
+  filter: brightness(calc(0.25 + var(--a, 0) * 0.75));
+}
+
+.sc-stick h2 {
+  position: relative;
+  font-size: clamp(44px, 9vw, 120px);
+  text-align: center;
+  color: #ffffff;
+  text-shadow: 0 4px 30px #000000;
+  scale: calc(1 + var(--b, 0) * 0.25);
+  opacity: calc(1 - var(--b, 0));
+}
+
+.sc-stick-after {
+  position: absolute;
+  bottom: 9%;
+  text-align: center;
+  color: #ffffff;
+  opacity: var(--b, 0);
+  translate: 0 calc((1 - var(--b, 0)) * 40px);
+  padding: 0 20px;
+  font-size: clamp(20px, 3vw, 34px);
+  font-weight: 600;
+  text-shadow: 0 2px 20px #000000;
+}
+
+/* Feature Sections & Grow Shots */
+.sc-feat {
+  text-align: center;
+  padding: 90px 18px 0;
+}
+
+.sc-feat small {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.sc-feat h3 {
+  font-size: clamp(32px, 4.6vw, 56px);
+  margin: 6px 0 14px;
+}
+
+.sc-feat-copy {
+  color: #a1a1a6;
+  max-width: 56ch;
+  margin: 0 auto 30px;
+}
+
+body.light .sc-feat-copy,
+body.light .sc-stat-label {
+  color: #6e6e73;
+}
+
+.sc-stats {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 50px;
+  margin-bottom: 30px;
+}
+
+.sc-stats b {
+  display: block;
+  font-size: 42px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-stat-label {
+  font-size: 13px;
+  color: #a1a1a6;
+}
+
+.sc-shot {
+  display: block;
+  width: min(1040px, 100%);
+  margin: auto;
+  aspect-ratio: 16 / 8;
+  border-radius: 24px;
+  overflow: hidden;
+  scale: calc(0.82 + var(--g, 0) * 0.18);
+}
+
+/* Closing Curved Section */
+.sc-curve {
+  background-color: #000000;
+  background-image:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.94) 100%),
+    url("/images/stage-backdrop.jpg");
+  background-position: center bottom;
+  background-size: cover;
+  color: #ffffff;
+  border-radius: 50% 50% 0 0 / 70px 70px 0 0;
+  text-align: center;
+  padding: 130px 20px;
+  margin-top: 40px;
+}
+
+.sc-curve h2 {
+  font-size: clamp(36px, 6vw, 76px);
+  margin-bottom: 28px;
+}
+
+body.light .sc-curve {
+  box-shadow: 0 100px 0 #000000;
+}
+
 .ticket-perforation {
-  background-image: radial-gradient(circle at 0 50%, #faf9f5 8px, transparent 9px),
-    radial-gradient(circle at 100% 50%, #faf9f5 8px, transparent 9px);
+  background-image: radial-gradient(circle at 0 50%, #000000 8px, transparent 9px),
+    radial-gradient(circle at 100% 50%, #000000 8px, transparent 9px);
+}
+
+@keyframes sc-up {
+  from {
+    opacity: 0;
+    transform: translateY(50px);
+  }
+}
+
+@keyframes sc-float {
+  50% {
+    translate: 0 -18px;
+  }
+}
+
+@media (max-width: 760px) {
+  .sc-hero {
+    height: auto;
+    min-height: 100svh;
+    grid-template-columns: 1fr;
+    align-content: center;
+    text-align: center;
+    gap: 12px;
+    padding: 84px 20px 44px;
+  }
+
+  .sc-hero-copy {
+    margin-inline: auto;
+  }
+
+  .sc-stack {
+    height: 290px;
+    margin-top: 16px;
+  }
+
+  .sc-pass {
+    width: 156px;
+    height: 266px;
+  }
+
+  .sc-pass-media {
+    height: 60%;
+  }
+
+  .sc-pass-left {
+    left: 6%;
+  }
+
+  .sc-pass-right {
+    left: 49%;
+  }
+
+  .sc-pass-single {
+    margin-left: -78px;
+  }
+
+  .sc-pass-meta {
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+
+  .sc-pass-meta b {
+    font-size: 13px;
+  }
+
+  .sc-tile {
+    grid-column: span 6 !important;
+    height: 240px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .sc-reveal {
+    opacity: 1;
+    transform: none;
+  }
+
+  .sc-pin {
+    height: 100svh;
+    --a: 1;
+    --b: 1;
+  }
+
+  .sc-shot {
+    scale: 1;
+  }
 }
 
 @media print {
   .no-print {
     display: none !important;
   }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  body.print-ticket-active > :not([data-printable-pass-root]) {
+    display: none !important;
+  }
+
+  [data-printable-pass-root] {
+    position: static !important;
+    inset: auto !important;
+    display: flex !important;
+    justify-content: center !important;
+    background: #ffffff !important;
+    padding: 16px !important;
+    backdrop-filter: none !important;
+  }
+
+  #printable-pass {
+    max-width: 480px !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 1.5px solid #000000 !important;
+    box-shadow: none !important;
+    page-break-inside: avoid;
+  }
+
+  #printable-pass *:not(rect):not(svg) {
+    color: #000000 !important;
+    background: transparent !important;
+    border-color: #333333 !important;
+  }
+
+  #printable-pass rect {
+    fill: #000000 !important;
+  }
+}
+
+.sc-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.sc-no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

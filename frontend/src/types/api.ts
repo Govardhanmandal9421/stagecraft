@@ -38,6 +38,7 @@ export interface EventPayload {
   date_time: string;
   ticket_price: number;
   seats_available: number;
+  organizer_id?: number | null;
 }
 
 export interface BookingEventSummary {
@@ -131,4 +132,53 @@ export interface SearchFilterParams {
   max_price?: string;
   start_date?: string;
   end_date?: string;
+}
+
+export interface RecommendationParams {
+  category?: string;
+  venue?: string;
+  max_price?: number;
+  tickets?: number;
+  limit?: number;
+}
+
+export type OrganizerKind = "committee" | "firm";
+
+export interface OrganizerItem {
+  id: number;
+  slug: string;
+  name: string;
+  kind: OrganizerKind;
+  city: string;
+  tagline: string;
+  specialty_category: string;
+  is_verified: boolean;
+  total_events: number;
+  upcoming_events: number;
+  tickets_sold: number;
+  total_capacity: number;
+  success_rate_pct: number;
+  subscriber_count: number;
+  is_subscribed: boolean;
+  trending_score: number;
+  hosted_event_ids: number[];
+}
+
+export interface SubscriptionStatus {
+  organizer_id: number;
+  subscribed: boolean;
+  subscriber_count: number;
+}
+
+export interface OrganizerPostItem {
+  id: number;
+  organizer_id: number;
+  organizer_name: string;
+  organizer_kind: OrganizerKind;
+  event_id: number | null;
+  event_name: string | null;
+  post_type: "new_event" | "event_update" | "announcement";
+  title: string;
+  message: string;
+  created_at: string;
 }

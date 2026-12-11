@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
+  Award,
   BarChart3,
   Edit3,
   Plus,
@@ -9,12 +10,15 @@ import {
   X,
 } from "lucide-react";
 import { eventsApi } from "../api/client";
-import type { AnalyticsSummary, EventItem, EventPayload } from "../types/api";
+import type { AnalyticsSummary, EventItem, EventPayload, OrganizerItem } from "../types/api";
 import { formatCurrency, formatShortDate, isPastDate } from "../utils/format";
 
 interface AdminStudioProps {
   events: EventItem[];
   analytics: AnalyticsSummary | null;
+  organizers?: OrganizerItem[];
+  initialDraft?: EventPayload | null;
+  onClearDraft?: () => void;
   onRefreshAll: () => Promise<void>;
 }
 
@@ -27,6 +31,7 @@ const DEFAULT_FORM: EventPayload = {
   date_time: "",
   ticket_price: 999,
   seats_available: 50,
+  organizer_id: null,
 };
 
 function toDatetimeLocalValue(iso: string): string {
@@ -35,25 +40,51 @@ function toDatetimeLocalValue(iso: string): string {
   return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
 }
 
-export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProps) {
+/**
+ * Admin Control Studio providing Demand & Revenue Intelligence, Committee/Firm performance,
+ * event CRUD forms preserving inputs on errors, and cascade-delete confirmation safeguards.
+ */
+export function AdminStudio({
+  events,
+  analytics,
+  organizers = [],
+  initialDraft = null,
+  onClearDraft,
+  onRefreshAll,
+}: AdminStudioProps) {
   const [showEventModal, setShowEventModal] = useState(false);
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null);
   const [form, setForm] = useState<EventPayload>(DEFAULT_FORM);
+  const [formError, setFormError] = useState<string | null>(null);
   const [seatTarget, setSeatTarget] = useState<EventItem | null>(null);
   const [extraSeats, setExtraSeats] = useState(25);
+  const [deleteTarget, setDeleteTarget] = useState<EventItem | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!initialDraft) return;
+    setEditingEvent(null);
+    setForm({
+      ...initialDraft,
+      date_time: toDatetimeLocalValue(initialDraft.date_time),
+    });
+    setFormError(null);
+    setShowEventModal(true);
+    onClearDraft?.();
+  }, [initialDraft, onClearDraft]);
 
   function openCreateModal() {
     setEditingEvent(null);
     const defaultDt = new Date(Date.now() + 7 * 86400_000).toISOString();
     setForm({ ...DEFAULT_FORM, date_time: toDatetimeLocalValue(defaultDt) });
-    setError(null);
+    setFormError(null);
     setShowEventModal(true);
   }
 
   function openEditModal(ev: EventItem) {
     setEditingEvent(ev);
+    const hostingOrg = organizers.find((o) => o.hosted_event_ids.includes(ev.id));
     setForm({
       event_code: ev.event_code,
       name: ev.name,
@@ -63,14 +94,15 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
       date_time: toDatetimeLocalValue(ev.date_time),
       ticket_price: ev.ticket_price,
       seats_available: ev.seats_available,
+      organizer_id: hostingOrg?.id ?? null,
     });
-    setError(null);
+    setFormError(null);
     setShowEventModal(true);
   }
 
   async function handleEventSubmit(e: FormEvent) {
     e.preventDefault();
-    setError(null);
+    setFormError(null);
     setSubmitting(true);
     try {
       const payload: EventPayload = {
@@ -87,7 +119,7 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
       setShowEventModal(false);
       await onRefreshAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save event.");
+      setFormError(err instanceof Error ? err.message : "Failed to save event.");
     } finally {
       setSubmitting(false);
     }
@@ -119,13 +151,18 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
     }
   }
 
-  async function handleDelete(eventId: number) {
+  async function confirmDeleteEvent() {
+    if (!deleteTarget) return;
     setError(null);
+    setSubmitting(true);
     try {
-      await eventsApi.remove(eventId);
+      await eventsApi.remove(deleteTarget.id);
+      setDeleteTarget(null);
       await onRefreshAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to delete event.");
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -134,14 +171,18 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
     ...(analytics?.category_breakdown.map((c) => c.revenue) ?? [1])
   );
 
+  const rankedOrganizers = [...organizers].sort(
+    (a, b) => b.tickets_sold - a.tickets_sold || b.success_rate_pct - a.success_rate_pct
+  );
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 text-white">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-slate-900">
+          <h1 className="text-3xl font-semibold tracking-tight text-white">
             Admin Control Studio
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="mt-1 text-sm text-stage-muted">
             Manage event inventory, replenish capacity, and monitor real-time demand intelligence.
           </p>
         </div>
@@ -149,9 +190,9 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
         <button
           type="button"
           onClick={openCreateModal}
-          className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-rose-700"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-[#111] shadow-sm transition hover:brightness-105"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4" aria-hidden="true" />
           Create Event
         </button>
       </div>
@@ -159,69 +200,67 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+          className="rounded-xl border border-rose-400/40 bg-rose-950/75 px-4 py-3 text-sm font-medium text-rose-200"
         >
           {error}
         </div>
       )}
 
       {/* Demand & Revenue Intelligence */}
-      <section className="space-y-4 rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
+      <section className="space-y-5 rounded-[24px] border border-white/10 bg-[#161617] p-6 shadow-xl">
         <div className="flex items-center gap-2">
-          <BarChart3 className="h-5 w-5 text-indigo-600" />
-          <h2 className="font-display text-lg font-bold text-slate-900">
-            Demand &amp; Revenue Intelligence
-          </h2>
+          <BarChart3 className="h-5 w-5 text-accent" aria-hidden="true" />
+          <h2 className="text-xl font-semibold text-white">Demand &amp; Revenue Intelligence</h2>
         </div>
 
         {analytics && (
           <>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-2xl bg-stone-50 p-4">
-                <p className="text-xs font-semibold text-slate-500">Confirmed Revenue</p>
-                <p className="mt-1 font-display text-2xl font-bold text-slate-900">
+              <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                <p className="text-xs font-semibold text-stage-muted">Confirmed Revenue</p>
+                <p className="mt-1 text-2xl font-bold text-white tabular-nums">
                   {formatCurrency(analytics.total_revenue, false)}
                 </p>
               </div>
-              <div className="rounded-2xl bg-stone-50 p-4">
-                <p className="text-xs font-semibold text-slate-500">Tickets Sold</p>
-                <p className="mt-1 font-display text-2xl font-bold text-slate-900">
+              <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                <p className="text-xs font-semibold text-stage-muted">Tickets Sold</p>
+                <p className="mt-1 text-2xl font-bold text-white tabular-nums">
                   {analytics.total_tickets_sold}
                 </p>
               </div>
-              <div className="rounded-2xl bg-stone-50 p-4">
-                <p className="text-xs font-semibold text-slate-500">Upcoming / Total Events</p>
-                <p className="mt-1 font-display text-2xl font-bold text-slate-900">
+              <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                <p className="text-xs font-semibold text-stage-muted">Upcoming / Total Events</p>
+                <p className="mt-1 text-2xl font-bold text-white tabular-nums">
                   {analytics.upcoming_events} / {analytics.total_events}
                 </p>
               </div>
-              <div className="rounded-2xl bg-stone-50 p-4">
-                <p className="text-xs font-semibold text-slate-500">Cancellation Rate</p>
-                <p className="mt-1 font-display text-2xl font-bold text-amber-700">
+              <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                <p className="text-xs font-semibold text-stage-muted">Cancellation Rate</p>
+                <p className="mt-1 text-2xl font-bold text-accent tabular-nums">
                   {analytics.cancellation_rate_pct}%
                 </p>
               </div>
             </div>
 
             <div className="grid gap-6 lg:grid-cols-2">
-              <div className="rounded-2xl border border-stone-100 p-4">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <div className="min-w-0 rounded-2xl border border-white/10 bg-black/30 p-5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-stage-muted">
                   Revenue by Category
                 </h3>
-                <div className="mt-3 space-y-3">
+                <div className="mt-4 space-y-3.5">
                   {analytics.category_breakdown.map((cat) => (
                     <div key={cat.category}>
                       <div className="flex justify-between text-xs font-semibold">
-                        <span className="capitalize text-slate-700">
+                        <span className="capitalize text-stage-text">
                           {cat.category} ({cat.tickets_sold} sold)
                         </span>
-                        <span className="text-slate-900">
+                        <span className="text-white tabular-nums">
                           {formatCurrency(cat.revenue, false)}
                         </span>
                       </div>
-                      <div className="mt-1 h-2 overflow-hidden rounded-full bg-stone-100">
+                      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
                         <div
-                          className="h-full rounded-full bg-indigo-600"
+                          className="h-full rounded-full bg-accent transition-all duration-700"
                           style={{
                             width: `${cat.revenue > 0 ? Math.max(6, Math.round((cat.revenue / maxCategoryRevenue) * 100)) : 0}%`,
                           }}
@@ -232,37 +271,37 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-stone-100 p-4">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <div className="min-w-0 rounded-2xl border border-white/10 bg-black/30 p-5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-stage-muted">
                   Sell-Out Velocity Alerts
                 </h3>
-                <div className="mt-3 space-y-2.5">
+                <div className="mt-4 space-y-2.5">
                   {analytics.demand_insights.slice(0, 4).map((insight) => (
                     <div
                       key={insight.event_id}
-                      className="flex items-center justify-between gap-3 rounded-xl bg-stone-50 px-3.5 py-2.5"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3"
                     >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span
-                            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold ${
                               insight.sell_out_risk === "HIGH"
-                                ? "bg-rose-100 text-rose-700"
+                                ? "bg-rose-500/20 text-rose-300"
                                 : insight.sell_out_risk === "MEDIUM"
-                                  ? "bg-amber-100 text-amber-800"
-                                  : "bg-emerald-100 text-emerald-700"
+                                  ? "bg-amber-500/20 text-amber-300"
+                                  : "bg-emerald-500/20 text-emerald-300"
                             }`}
                           >
                             {insight.sell_out_risk === "HIGH" && (
                               <AlertTriangle className="h-3 w-3" />
                             )}
-                            {insight.sell_out_risk}
+                            {insight.sell_out_risk} RISK
                           </span>
-                          <p className="truncate text-xs font-bold text-slate-900">
+                          <p className="min-w-0 truncate text-xs font-bold text-white">
                             {insight.name}
                           </p>
                         </div>
-                        <p className="mt-0.5 text-[11px] text-slate-500">{insight.insight_note}</p>
+                        <p className="mt-1 text-[11px] text-stage-muted">{insight.insight_note}</p>
                       </div>
 
                       {insight.recommended_extra_seats > 0 && (
@@ -274,7 +313,7 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
                               insight.recommended_extra_seats
                             )
                           }
-                          className="shrink-0 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-600 hover:text-white"
+                          className="min-h-[36px] shrink-0 rounded-lg border border-accent/40 bg-accent/15 px-3 text-[11px] font-bold text-accent transition hover:bg-accent hover:text-[#111]"
                         >
                           +{insight.recommended_extra_seats} Seats
                         </button>
@@ -284,56 +323,131 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
                 </div>
               </div>
             </div>
+
+            {/* Committee & Production Firm Performance Leaderboard */}
+            {rankedOrganizers.length > 0 && (
+              <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
+                <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stage-muted">
+                  <Award className="h-4 w-4 text-accent" aria-hidden="true" />
+                  Organizing Committees &amp; Partner Firms Performance
+                </h3>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {rankedOrganizers.slice(0, 6).map((org) => (
+                    <div
+                      key={org.id}
+                      className="min-w-0 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-semibold text-white">{org.name}</p>
+                        <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] capitalize text-stage-muted">
+                          {org.kind}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-stage-muted">
+                        <strong className="text-emerald-300">{org.success_rate_pct}%</strong> fill •{" "}
+                        {org.tickets_sold} sold • {org.subscriber_count} sub(s)
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </>
         )}
       </section>
 
-      {/* Events Inventory Table */}
-      <section className="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm">
-        <div className="border-b border-stone-100 px-6 py-4">
-          <h2 className="font-display text-lg font-bold text-slate-900">
+      {/* Events Inventory: Responsive Cards on Mobile, Table on Desktop */}
+      <section className="overflow-hidden rounded-[24px] border border-white/10 bg-[#161617] shadow-xl">
+        <div className="border-b border-white/10 px-6 py-4">
+          <h2 className="text-lg font-semibold text-white">
             All Events Inventory ({events.length})
           </h2>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Cards */}
+        <div className="divide-y divide-white/10 md:hidden">
+          {events.map((ev) => (
+            <div key={ev.id} className="space-y-3 p-5">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-xs font-semibold text-accent">{ev.event_code}</span>
+                <span className="text-xs font-semibold text-white tabular-nums">
+                  {formatCurrency(ev.ticket_price)}
+                </span>
+              </div>
+              <p className="font-semibold text-white">{ev.name}</p>
+              <p className="text-xs text-stage-muted">
+                {formatShortDate(ev.date_time)} • {ev.seats_available}/{ev.total_seats} seats
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSeatTarget(ev);
+                    setExtraSeats(25);
+                    setError(null);
+                  }}
+                  className="min-h-[38px] flex-1 rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-3 text-xs font-semibold text-emerald-200"
+                >
+                  + Seats
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openEditModal(ev)}
+                  className="min-h-[38px] flex-1 rounded-lg border border-white/20 px-3 text-xs font-semibold text-white"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(ev)}
+                  className="min-h-[38px] flex-1 rounded-lg border border-rose-400/40 bg-rose-500/15 px-3 text-xs font-semibold text-rose-200"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Table */}
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-xs">
-            <thead className="bg-stone-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <thead className="bg-black/40 text-[11px] font-bold uppercase tracking-wider text-stage-muted">
               <tr>
-                <th className="px-5 py-3">Code</th>
-                <th className="px-5 py-3">Event &amp; Venue</th>
-                <th className="px-5 py-3">Schedule</th>
-                <th className="px-5 py-3">Price</th>
-                <th className="px-5 py-3">Seats</th>
-                <th className="px-5 py-3 text-right">Actions</th>
+                <th className="px-5 py-3.5">Code</th>
+                <th className="px-5 py-3.5">Event &amp; Venue</th>
+                <th className="px-5 py-3.5">Schedule</th>
+                <th className="px-5 py-3.5">Price</th>
+                <th className="px-5 py-3.5">Seats</th>
+                <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-stone-100">
+            <tbody className="divide-y divide-white/10">
               {events.map((ev) => {
                 const past = isPastDate(ev.date_time);
                 return (
-                  <tr key={ev.id} className="hover:bg-stone-50/70">
-                    <td className="px-5 py-3.5 font-mono font-semibold text-slate-700">
+                  <tr key={ev.id} className="hover:bg-white/5">
+                    <td className="px-5 py-3.5 font-mono font-semibold text-accent">
                       {ev.event_code}
                     </td>
                     <td className="px-5 py-3.5">
-                      <p className="font-semibold text-slate-900">{ev.name}</p>
-                      <p className="text-slate-500">
+                      <p className="font-semibold text-white">{ev.name}</p>
+                      <p className="text-stage-muted">
                         {ev.category} • {ev.venue}
                       </p>
                     </td>
-                    <td className="px-5 py-3.5 text-slate-600">
+                    <td className="px-5 py-3.5 text-stage-text">
                       <span>{formatShortDate(ev.date_time)}</span>
                       {past && (
-                        <span className="ml-2 rounded bg-stone-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">
+                        <span className="ml-2 rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-bold text-stage-muted">
                           PAST
                         </span>
                       )}
                     </td>
-                    <td className="px-5 py-3.5 font-semibold text-slate-900">
+                    <td className="px-5 py-3.5 font-semibold text-white tabular-nums">
                       {formatCurrency(ev.ticket_price)}
                     </td>
-                    <td className="px-5 py-3.5 font-mono font-semibold text-slate-800">
+                    <td className="px-5 py-3.5 font-mono font-semibold text-stage-text tabular-nums">
                       {ev.seats_available} / {ev.total_seats}
                     </td>
                     <td className="px-5 py-3.5">
@@ -345,7 +459,7 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
                             setExtraSeats(25);
                             setError(null);
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 font-semibold text-emerald-700 hover:bg-emerald-600 hover:text-white"
+                          className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-2.5 font-semibold text-emerald-200 hover:bg-emerald-500 hover:text-[#111]"
                         >
                           <PlusCircle className="h-3.5 w-3.5" />
                           Seats
@@ -354,16 +468,16 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
                           type="button"
                           onClick={() => openEditModal(ev)}
                           aria-label={`Edit ${ev.name}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-stone-100"
+                          className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-white/20 px-2.5 font-semibold text-white hover:bg-white/10"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                           Edit
                         </button>
                         <button
                           type="button"
-                          onClick={() => void handleDelete(ev.id)}
+                          onClick={() => setDeleteTarget(ev)}
                           aria-label={`Delete ${ev.name}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 font-semibold text-rose-700 hover:bg-rose-600 hover:text-white"
+                          className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-rose-400/40 bg-rose-500/15 px-2.5 font-semibold text-rose-200 hover:bg-rose-600 hover:text-white"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           Delete
@@ -378,45 +492,56 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
         </div>
       </section>
 
-      {/* Create / Edit Event Modal */}
+      {/* Create / Edit Event Modal (Preserves inputs on errors) */}
       {showEventModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
+          aria-label={editingEvent ? "Update Event" : "Create New Event"}
         >
-          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-stone-100 pb-4">
-              <h3 className="font-display text-xl font-bold text-slate-900">
+          <div className="max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-[24px] border border-white/15 bg-[#1c1c1e] p-6 text-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="text-xl font-semibold text-white">
                 {editingEvent ? "Update Event" : "Create New Event"}
               </h3>
               <button
                 type="button"
                 onClick={() => setShowEventModal(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-stone-100"
+                aria-label="Close event form"
+                className="flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg text-stage-muted hover:bg-white/10 hover:text-white"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
+            {formError && (
+              <p
+                role="alert"
+                className="mt-3 rounded-xl border border-rose-400/40 bg-rose-950/75 px-3.5 py-2.5 text-xs font-medium text-rose-200"
+              >
+                {formError}
+              </p>
+            )}
+
             <form onSubmit={(e) => void handleEventSubmit(e)} className="mt-4 space-y-3.5">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="text-xs font-semibold text-slate-700">Event Code</label>
+                  <label className="text-xs font-semibold text-stage-text">Event Code</label>
                   <input
                     required
                     value={form.event_code}
                     onChange={(e) => setForm({ ...form, event_code: e.target.value })}
                     placeholder="SC-CONF-901"
-                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-white/20 bg-white/5 px-3 font-mono text-xs text-white outline-none focus:border-accent"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-700">Category</label>
+                  <label className="text-xs font-semibold text-stage-text">Category</label>
                   <select
                     value={form.category}
                     onChange={(e) => setForm({ ...form, category: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-white/20 bg-[#121216] px-3 text-xs text-white outline-none focus:border-accent"
                   >
                     <option value="concert">Concert</option>
                     <option value="conference">Conference</option>
@@ -428,40 +553,69 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-700">Event Name</label>
+                <label className="text-xs font-semibold text-stage-text">Event Name</label>
                 <input
                   required
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="Event title"
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-white/20 bg-white/5 px-3 text-xs text-white outline-none focus:border-accent"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-700">Venue</label>
+                <label className="text-xs font-semibold text-stage-text">Venue</label>
                 <input
                   required
                   value={form.venue}
                   onChange={(e) => setForm({ ...form, venue: e.target.value })}
                   placeholder="City & Arena"
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-white/20 bg-white/5 px-3 text-xs text-white outline-none focus:border-accent"
                 />
               </div>
 
+              {organizers.length > 0 && (
+                <div>
+                  <label
+                    htmlFor="admin-org-select"
+                    className="text-xs font-semibold text-stage-text"
+                  >
+                    Organising Committee / Firm (Notifies Subscribers)
+                  </label>
+                  <select
+                    id="admin-org-select"
+                    value={form.organizer_id ?? ""}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        organizer_id: e.target.value ? Number(e.target.value) : null,
+                      })
+                    }
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-white/20 bg-[#121216] px-3 text-xs text-white outline-none focus:border-accent"
+                  >
+                    <option value="">Independent StageCraft Host</option>
+                    {organizers.map((org) => (
+                      <option key={org.id} value={org.id}>
+                        {org.name} ({org.kind} • {org.city})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-700">Date &amp; Time</label>
+                  <label className="text-xs font-semibold text-stage-text">Date &amp; Time</label>
                   <input
                     type="datetime-local"
                     required
                     value={form.date_time}
                     onChange={(e) => setForm({ ...form, date_time: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-stone-300 px-2.5 py-2 text-xs"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-white/20 bg-white/5 px-2.5 text-xs text-white outline-none focus:border-accent"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-700">Price (INR)</label>
+                  <label className="text-xs font-semibold text-stage-text">Price (INR)</label>
                   <input
                     type="number"
                     min={0}
@@ -469,11 +623,11 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
                     required
                     value={form.ticket_price}
                     onChange={(e) => setForm({ ...form, ticket_price: Number(e.target.value) })}
-                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-white/20 bg-white/5 px-3 text-xs text-white outline-none focus:border-accent"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-700">Seats</label>
+                  <label className="text-xs font-semibold text-stage-text">Seats</label>
                   <input
                     type="number"
                     min={0}
@@ -483,18 +637,18 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
                     onChange={(e) =>
                       setForm({ ...form, seats_available: Number(e.target.value) })
                     }
-                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-white/20 bg-white/5 px-3 text-xs text-white outline-none focus:border-accent"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-700">Description</label>
+                <label className="text-xs font-semibold text-stage-text">Description</label>
                 <textarea
                   rows={2}
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                  className="mt-1 w-full rounded-xl border border-white/20 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-accent"
                 />
               </div>
 
@@ -502,14 +656,14 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
                 <button
                   type="button"
                   onClick={() => setShowEventModal(false)}
-                  className="flex-1 rounded-xl border border-stone-300 py-2.5 text-xs font-semibold text-slate-700"
+                  className="min-h-[44px] flex-1 rounded-xl bg-white/10 text-xs font-semibold text-white hover:bg-white/15"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 rounded-xl bg-rose-600 py-2.5 text-xs font-semibold text-white hover:bg-rose-700"
+                  className="min-h-[44px] flex-1 rounded-xl bg-accent text-xs font-semibold text-[#111] hover:brightness-105 disabled:opacity-60"
                 >
                   {submitting ? "Saving..." : editingEvent ? "Save Changes" : "Create Event"}
                 </button>
@@ -519,23 +673,62 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
         </div>
       )}
 
+      {/* Cascade Delete Confirmation Dialog */}
+      {deleteTarget && (
+        <div
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm Event Deletion"
+        >
+          <div className="w-full max-w-md rounded-[24px] border border-white/15 bg-[#1c1c1e] p-6 text-white shadow-2xl">
+            <div className="flex items-center gap-2 text-rose-300">
+              <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+              <h3 className="text-lg font-semibold text-white">Delete {deleteTarget.name}?</h3>
+            </div>
+            <p className="mt-3 text-sm text-stage-muted">
+              Deleting this event permanently removes <strong className="text-white">{deleteTarget.event_code}</strong>{" "}
+              and also deletes that event&apos;s bookings from attendee histories.
+            </p>
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="min-h-[44px] flex-1 rounded-xl bg-white/10 text-xs font-semibold text-white hover:bg-white/15"
+              >
+                Keep Event
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void confirmDeleteEvent()}
+                className="min-h-[44px] flex-1 rounded-xl bg-rose-600 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-60"
+              >
+                {submitting ? "Deleting..." : "Confirm Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Add Seats Modal */}
       {seatTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
+          aria-label="Add Extra Seats"
         >
-          <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
-            <h3 className="font-display text-lg font-bold text-slate-900">
+          <div className="w-full max-w-sm rounded-[24px] border border-white/15 bg-[#1c1c1e] p-6 text-white shadow-2xl">
+            <h3 className="text-lg font-semibold text-white">
               Add Seats • {seatTarget.event_code}
             </h3>
-            <p className="mt-1 text-xs text-slate-500">
-              Current availability: {seatTarget.seats_available} seats
+            <p className="mt-1 text-xs text-stage-muted">
+              Current availability: {seatTarget.seats_available} seats open
             </p>
             <form onSubmit={(e) => void handleAddSeatsSubmit(e)} className="mt-4 space-y-4">
               <div>
-                <label className="text-xs font-semibold text-slate-700">Seats to Add</label>
+                <label className="text-xs font-semibold text-stage-text">Seats to Add</label>
                 <input
                   type="number"
                   min={1}
@@ -543,21 +736,21 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
                   required
                   value={extraSeats}
                   onChange={(e) => setExtraSeats(Number(e.target.value))}
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm font-semibold"
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-white/20 bg-white/5 px-3 text-sm font-semibold text-white outline-none focus:border-accent"
                 />
               </div>
               <div className="flex gap-3">
                 <button
                   type="button"
                   onClick={() => setSeatTarget(null)}
-                  className="flex-1 rounded-xl border border-stone-300 py-2 text-xs font-semibold text-slate-700"
+                  className="min-h-[44px] flex-1 rounded-xl bg-white/10 text-xs font-semibold text-white hover:bg-white/15"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 rounded-xl bg-emerald-600 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                  className="min-h-[44px] flex-1 rounded-xl bg-emerald-500 text-xs font-semibold text-[#111] hover:bg-emerald-400"
                 >
                   Add {extraSeats} Seats
                 </button>

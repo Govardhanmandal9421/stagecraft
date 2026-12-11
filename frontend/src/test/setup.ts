@@ -30,6 +30,14 @@ Object.defineProperty(globalThis, "localStorage", {
   configurable: true,
 });
 
+if (typeof HTMLCanvasElement !== "undefined") {
+  Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+    value: () => null,
+    writable: true,
+    configurable: true,
+  });
+}
+
 afterEach(() => {
   cleanup();
   webStorageMock.clear();

@@ -17,6 +17,7 @@ from app.services.auth_service import AuthService
 from app.services.booking_service import BookingService
 from app.services.event_service import EventService
 from app.services.nlp_search_service import NLPSearchService
+from app.services.organizer_service import OrganizerService
 from app.services.recommendation_service import RecommendationService
 
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -59,11 +60,17 @@ def get_nlp_search_service(db: Session = Depends(get_db)) -> NLPSearchService:
 
 
 def get_recommendation_service(db: Session = Depends(get_db)) -> RecommendationService:
-    """Construct RecommendationService backed by Event and Booking repositories."""
+    """Construct RecommendationService backed by Event, Booking, and Organiser subscriptions."""
     return RecommendationService(
         event_repo=SQLAlchemyEventRepository(db),
         booking_repo=SQLAlchemyBookingRepository(db),
+        session=db,
     )
+
+
+def get_organizer_service(db: Session = Depends(get_db)) -> OrganizerService:
+    """Construct OrganizerService for committees, firms, subscriptions, and updates."""
+    return OrganizerService(session=db)
 
 
 def get_analytics_service(db: Session = Depends(get_db)) -> AnalyticsService:
