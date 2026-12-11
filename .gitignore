@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+.ruff_cache/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/coverage/
+
+# Databases & Environment
+*.db
+*.sqlite
+*.sqlite3
+data/
+.env
+.env.*
+!.env.example
+
+# Local reference docs, personal improvement notes & git bundles
+_reference_docs/
+Event Ticket Booking System Incubyte Assessment.pdf
+summary.txt
+*.bundle
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

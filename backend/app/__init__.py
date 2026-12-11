@@ -1,0 +1,1 @@
+"""StageCraft backend application package."""
