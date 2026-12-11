@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
   BarChart3,
@@ -9,12 +9,15 @@ import {
   X,
 } from "lucide-react";
 import { eventsApi } from "../api/client";
-import type { AnalyticsSummary, EventItem, EventPayload } from "../types/api";
+import type { AnalyticsSummary, EventItem, EventPayload, OrganizerItem } from "../types/api";
 import { formatCurrency, formatShortDate, isPastDate } from "../utils/format";
 
 interface AdminStudioProps {
   events: EventItem[];
   analytics: AnalyticsSummary | null;
+  organizers?: OrganizerItem[];
+  initialDraft?: EventPayload | null;
+  onClearDraft?: () => void;
   onRefreshAll: () => Promise<void>;
 }
 
@@ -27,6 +30,7 @@ const DEFAULT_FORM: EventPayload = {
   date_time: "",
   ticket_price: 999,
   seats_available: 50,
+  organizer_id: null,
 };
 
 function toDatetimeLocalValue(iso: string): string {
@@ -35,7 +39,14 @@ function toDatetimeLocalValue(iso: string): string {
   return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
 }
 
-export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProps) {
+export function AdminStudio({
+  events,
+  analytics,
+  organizers = [],
+  initialDraft = null,
+  onClearDraft,
+  onRefreshAll,
+}: AdminStudioProps) {
   const [showEventModal, setShowEventModal] = useState(false);
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null);
   const [form, setForm] = useState<EventPayload>(DEFAULT_FORM);
@@ -43,6 +54,18 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
   const [extraSeats, setExtraSeats] = useState(25);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!initialDraft) return;
+    setEditingEvent(null);
+    setForm({
+      ...initialDraft,
+      date_time: toDatetimeLocalValue(initialDraft.date_time),
+    });
+    setError(null);
+    setShowEventModal(true);
+    onClearDraft?.();
+  }, [initialDraft, onClearDraft]);
 
   function openCreateModal() {
     setEditingEvent(null);
@@ -54,6 +77,7 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
 
   function openEditModal(ev: EventItem) {
     setEditingEvent(ev);
+    const hostingOrg = organizers.find((o) => o.hosted_event_ids.includes(ev.id));
     setForm({
       event_code: ev.event_code,
       name: ev.name,
@@ -63,6 +87,7 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
       date_time: toDatetimeLocalValue(ev.date_time),
       ticket_price: ev.ticket_price,
       seats_available: ev.seats_available,
+      organizer_id: hostingOrg?.id ?? null,
     });
     setError(null);
     setShowEventModal(true);
@@ -448,6 +473,35 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
                   className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
                 />
               </div>
+
+              {organizers.length > 0 && (
+                <div>
+                  <label
+                    htmlFor="admin-org-select"
+                    className="text-xs font-semibold text-slate-700"
+                  >
+                    Organising Committee / Firm (Notifies Subscribers)
+                  </label>
+                  <select
+                    id="admin-org-select"
+                    value={form.organizer_id ?? ""}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        organizer_id: e.target.value ? Number(e.target.value) : null,
+                      })
+                    }
+                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                  >
+                    <option value="">Independent StageCraft Host</option>
+                    {organizers.map((org) => (
+                      <option key={org.id} value={org.id}>
+                        {org.name} ({org.kind} • {org.city})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>

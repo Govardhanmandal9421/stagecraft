@@ -4,9 +4,13 @@ import type {
   BookingItem,
   EventItem,
   EventPayload,
+  OrganizerItem,
+  OrganizerPostItem,
+  RecommendationParams,
   RecommendedEvent,
   SearchFilterParams,
   SmartSearchResponse,
+  SubscriptionStatus,
   User,
 } from "../types/api";
 
@@ -100,8 +104,15 @@ export const eventsApi = {
   smartSearch(query: string): Promise<SmartSearchResponse> {
     return request<SmartSearchResponse>(`/events/smart-search?q=${encodeURIComponent(query)}`);
   },
-  recommendations(): Promise<RecommendedEvent[]> {
-    return request<RecommendedEvent[]>("/events/recommendations");
+  recommendations(prefs?: RecommendationParams): Promise<RecommendedEvent[]> {
+    const params = new URLSearchParams();
+    if (prefs?.category && prefs.category !== "all") params.set("category", prefs.category);
+    if (prefs?.venue?.trim()) params.set("venue", prefs.venue.trim());
+    if (prefs?.max_price !== undefined) params.set("max_price", String(prefs.max_price));
+    if (prefs?.tickets !== undefined) params.set("tickets", String(prefs.tickets));
+    if (prefs?.limit !== undefined) params.set("limit", String(prefs.limit));
+    const qs = params.toString();
+    return request<RecommendedEvent[]>(qs ? `/events/recommendations?${qs}` : "/events/recommendations");
   },
   create(payload: EventPayload): Promise<EventItem> {
     return request<EventItem>("/events", {
@@ -148,5 +159,34 @@ export const bookingsApi = {
 export const analyticsApi = {
   summary(): Promise<AnalyticsSummary> {
     return request<AnalyticsSummary>("/analytics/summary");
+  },
+};
+
+export const organizersApi = {
+  list(kind?: "committee" | "firm"): Promise<OrganizerItem[]> {
+    const qs = kind ? `?kind=${encodeURIComponent(kind)}` : "";
+    return request<OrganizerItem[]>(`/organizers${qs}`);
+  },
+  feed(): Promise<OrganizerPostItem[]> {
+    return request<OrganizerPostItem[]>("/organizers/feed");
+  },
+  subscribe(organizerId: number): Promise<SubscriptionStatus> {
+    return request<SubscriptionStatus>(`/organizers/${organizerId}/subscribe`, {
+      method: "POST",
+    });
+  },
+  unsubscribe(organizerId: number): Promise<SubscriptionStatus> {
+    return request<SubscriptionStatus>(`/organizers/${organizerId}/subscribe`, {
+      method: "DELETE",
+    });
+  },
+  publishPost(
+    organizerId: number,
+    payload: { title: string; message: string; event_id?: number | null; post_type?: "new_event" | "event_update" | "announcement" }
+  ): Promise<OrganizerPostItem> {
+    return request<OrganizerPostItem>(`/organizers/${organizerId}/posts`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
   },
 };

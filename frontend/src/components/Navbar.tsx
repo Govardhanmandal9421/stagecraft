@@ -85,6 +85,15 @@ export function Navbar({
             <option value="all" className="text-black">
               All events
             </option>
+            <option value="committees" className="text-black">
+              Committees
+            </option>
+            <option value="firms" className="text-black">
+              Partner firms
+            </option>
+            <option value="feed" className="text-black">
+              Subscriber updates
+            </option>
           </select>
         )}
 

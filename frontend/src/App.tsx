@@ -6,6 +6,7 @@ import {
   bookingsApi,
   eventsApi,
   getStoredToken,
+  organizersApi,
   setStoredToken,
 } from "./api/client";
 import { AdminStudio } from "./components/AdminStudio";
@@ -15,6 +16,8 @@ import { EventsDashboard } from "./components/EventsDashboard";
 import { HomeStory } from "./components/HomeStory";
 import { MyBookingsView } from "./components/MyBookingsView";
 import { Navbar, type ActiveTab } from "./components/Navbar";
+import { OrganizersShowcase } from "./components/OrganizersShowcase";
+import { StageCraftBotDrawer } from "./components/StageCraftBotDrawer";
 import { TicketPassModal } from "./components/TicketPassModal";
 import type { StorySection } from "./hooks/useScrollProgress";
 import type {
@@ -22,6 +25,9 @@ import type {
   AuthResponse,
   BookingItem,
   EventItem,
+  EventPayload,
+  OrganizerItem,
+  OrganizerPostItem,
   RecommendedEvent,
   User,
 } from "./types/api";
@@ -41,7 +47,13 @@ export default function App() {
   const [loadingData, setLoadingData] = useState(false);
 
   const [bookingTarget, setBookingTarget] = useState<EventItem | null>(null);
+  const [bookingInitialTickets, setBookingInitialTickets] = useState<number>(1);
   const [freshBookingPass, setFreshBookingPass] = useState<BookingItem | null>(null);
+  const [organizers, setOrganizers] = useState<OrganizerItem[]>([]);
+  const [organizerFeed, setOrganizerFeed] = useState<OrganizerPostItem[]>([]);
+  const [togglingOrgId, setTogglingOrgId] = useState<number | null>(null);
+  const [hostFilter, setHostFilter] = useState<OrganizerItem | null>(null);
+  const [draftConcept, setDraftConcept] = useState<EventPayload | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = useCallback((message: string) => {
@@ -52,15 +64,19 @@ export default function App() {
   const refreshAllData = useCallback(async (currentUser: User) => {
     setLoadingData(true);
     try {
-      const [upcomingList, recList, myBookingList] = await Promise.all([
+      const [upcomingList, recList, myBookingList, orgList, feedList] = await Promise.all([
         eventsApi.list(false),
         eventsApi.recommendations().catch(() => []),
         bookingsApi.mine(),
+        organizersApi.list().catch(() => []),
+        organizersApi.feed().catch(() => []),
       ]);
       setCatalogEvents(upcomingList);
       setEvents(upcomingList);
       setRecommendations(recList);
       setBookings(myBookingList);
+      setOrganizers(orgList);
+      setOrganizerFeed(feedList);
 
       if (currentUser.role === "admin") {
         const [allEv, summary] = await Promise.all([
@@ -110,9 +126,46 @@ export default function App() {
     setAdminEvents([]);
     setBookings([]);
     setRecommendations([]);
+    setOrganizers([]);
+    setOrganizerFeed([]);
+    setHostFilter(null);
+    setDraftConcept(null);
     setAnalytics(null);
     setToast(null);
     setActiveTab("events");
+  }
+
+  function openBookingModal(event: EventItem, initialTickets = 1) {
+    setBookingInitialTickets(initialTickets);
+    setBookingTarget(event);
+  }
+
+  async function handleToggleSubscribe(org: OrganizerItem) {
+    if (!user) return;
+    setTogglingOrgId(org.id);
+    try {
+      if (org.is_subscribed) {
+        await organizersApi.unsubscribe(org.id);
+        showToast(`Unsubscribed from ${org.name}.`);
+      } else {
+        await organizersApi.subscribe(org.id);
+        showToast(`Subscribed to ${org.name}! Updates will post to your feed.`);
+      }
+      await refreshAllData(user);
+    } finally {
+      setTogglingOrgId(null);
+    }
+  }
+
+  function handleFilterByOrganizer(org: OrganizerItem) {
+    setHostFilter(org);
+    jumpToSection("all");
+  }
+
+  function handleBotDraftConcept(draft: EventPayload) {
+    setDraftConcept(draft);
+    setActiveTab("admin");
+    window.scrollTo({ top: 0, behavior: "auto" });
   }
 
   async function handleConfirmBooking(eventId: number, tickets: number) {
@@ -170,7 +223,7 @@ export default function App() {
       {toast && (
         <div
           aria-live="polite"
-          className="no-print fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-2xl border border-white/15 bg-stage-surface px-4 py-3 text-xs font-semibold text-white shadow-xl"
+          className="no-print fixed bottom-5 left-5 z-40 flex items-center gap-2 rounded-2xl border border-white/15 bg-stage-surface px-4 py-3 text-xs font-semibold text-white shadow-xl"
         >
           <CheckCircle2 className="h-4 w-4 text-emerald-400" />
           {toast}
@@ -188,7 +241,7 @@ export default function App() {
         {activeTab === "events" && (
           <HomeStory
             catalogEvents={catalogEvents}
-            onSelectEventToBook={setBookingTarget}
+            onSelectEventToBook={(ev) => openBookingModal(ev, 1)}
             onJumpToCatalog={() => jumpToSection("all")}
             onActiveSectionChange={setActiveSection}
           >
@@ -196,9 +249,20 @@ export default function App() {
               events={events}
               recommendations={recommendations}
               loading={loadingData}
-              onSelectEventToBook={setBookingTarget}
+              hostFilter={hostFilter}
+              onClearHostFilter={() => setHostFilter(null)}
+              onSelectEventToBook={(ev) => openBookingModal(ev, 1)}
               onEventsChanged={setEvents}
               onResetCatalog={() => refreshAllData(user)}
+            />
+            <OrganizersShowcase
+              organizers={organizers}
+              feedPosts={organizerFeed}
+              events={catalogEvents}
+              togglingId={togglingOrgId}
+              onToggleSubscribe={handleToggleSubscribe}
+              onFilterByOrganizer={handleFilterByOrganizer}
+              onSelectEventToBook={(ev) => openBookingModal(ev, 1)}
             />
           </HomeStory>
         )}
@@ -217,15 +281,29 @@ export default function App() {
           <AdminStudio
             events={adminEvents}
             analytics={analytics}
+            organizers={organizers}
+            initialDraft={draftConcept}
+            onClearDraft={() => setDraftConcept(null)}
             onRefreshAll={() => refreshAllData(user)}
           />
         )}
         </div>
       </main>
 
+      <StageCraftBotDrawer
+        userRole={user.role}
+        events={catalogEvents}
+        bookings={bookings}
+        analytics={analytics}
+        organizers={organizers}
+        onSelectEventToBook={openBookingModal}
+        onDraftConcept={handleBotDraftConcept}
+      />
+
       {bookingTarget && (
         <BookModal
           event={bookingTarget}
+          initialTickets={bookingInitialTickets}
           onClose={() => setBookingTarget(null)}
           onConfirm={handleConfirmBooking}
         />

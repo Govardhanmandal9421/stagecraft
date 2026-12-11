@@ -465,3 +465,12 @@ body.light .sc-curve {
     display: none !important;
   }
 }
+
+.sc-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.sc-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

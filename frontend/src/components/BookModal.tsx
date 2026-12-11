@@ -5,16 +5,19 @@ import { formatCurrency, formatEventDate } from "../utils/format";
 
 interface BookModalProps {
   event: EventItem;
+  initialTickets?: number;
   onClose: () => void;
   onConfirm: (eventId: number, tickets: number) => Promise<void>;
 }
 
-export function BookModal({ event, onClose, onConfirm }: BookModalProps) {
-  const [tickets, setTickets] = useState(1);
+export function BookModal({ event, initialTickets = 1, onClose, onConfirm }: BookModalProps) {
+  const maxAllowed = Math.max(1, event.seats_available);
+  const [tickets, setTickets] = useState(() =>
+    Math.min(maxAllowed, Math.max(1, Math.trunc(initialTickets || 1)))
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const maxAllowed = Math.max(1, event.seats_available);
   const totalCost = event.ticket_price * tickets;
 
   async function handleSubmit(e: FormEvent) {

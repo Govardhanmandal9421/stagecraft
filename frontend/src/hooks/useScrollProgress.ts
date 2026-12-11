@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-export type StorySection = "top" | "live" | "why" | "all";
+export type StorySection = "top" | "live" | "why" | "all" | "committees" | "firms" | "feed";
 
 export interface ScrollProgressState {
   stackRef: React.RefObject<HTMLDivElement>;
