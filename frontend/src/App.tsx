@@ -98,6 +98,7 @@ export default function App() {
     setStoredToken(auth.access_token);
     setUser(auth.user);
     setActiveTab("events");
+    window.scrollTo({ top: 0, behavior: "auto" });
     await refreshAllData(auth.user);
   }
 
@@ -157,7 +158,10 @@ export default function App() {
         user={user}
         activeTab={activeTab}
         activeSection={activeSection}
-        onSelectTab={setActiveTab}
+        onSelectTab={(tab) => {
+          setActiveTab(tab);
+          window.scrollTo({ top: 0, behavior: "auto" });
+        }}
         onJumpToSection={jumpToSection}
         onBookNow={() => jumpToSection("all")}
         onLogout={handleLogout}
