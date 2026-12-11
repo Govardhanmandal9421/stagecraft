@@ -215,7 +215,7 @@ describe("StageCraft Frontend Application", () => {
     const user = userEvent.setup();
     render(<App />);
 
-    expect(screen.getByRole("button", { name: /sign in/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^sign in$/i })).toBeInTheDocument();
     const registerTab = screen.getByRole("button", { name: /create account/i });
     await user.click(registerTab);
     expect(screen.getByPlaceholderText(/govardhan mandal/i)).toBeInTheDocument();
@@ -229,7 +229,7 @@ describe("StageCraft Frontend Application", () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText("Incubyte Craft Summit")).toBeInTheDocument();
+      expect(screen.getAllByText("Incubyte Craft Summit").length).toBeGreaterThanOrEqual(1);
     });
 
     // Standard attendee must NOT see Admin Studio navigation

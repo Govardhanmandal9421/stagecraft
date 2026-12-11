@@ -1,0 +1,134 @@
+export type UserRole = "user" | "admin";
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  role: UserRole;
+  created_at: string;
+}
+
+export interface AuthResponse {
+  access_token: string;
+  token_type: string;
+  user: User;
+}
+
+export interface EventItem {
+  id: number;
+  event_code: string;
+  name: string;
+  venue: string;
+  category: string;
+  description: string;
+  date_time: string;
+  ticket_price: number;
+  seats_available: number;
+  total_seats: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EventPayload {
+  event_code: string;
+  name: string;
+  venue: string;
+  category: string;
+  description: string;
+  date_time: string;
+  ticket_price: number;
+  seats_available: number;
+}
+
+export interface BookingEventSummary {
+  id: number;
+  event_code: string;
+  name: string;
+  venue: string;
+  category: string;
+  date_time: string;
+  ticket_price: number;
+}
+
+export interface BookingItem {
+  id: number;
+  booking_reference: string;
+  user_id: number;
+  event_id: number;
+  tickets: number;
+  unit_price: number;
+  total_price: number;
+  status: "confirmed" | "cancelled";
+  booked_at: string;
+  cancelled_at: string | null;
+  can_cancel: boolean;
+  event: BookingEventSummary;
+}
+
+export interface InterpretedFilters {
+  category: string | null;
+  venue: string | null;
+  min_price: number | null;
+  max_price: number | null;
+  start_date: string | null;
+  end_date: string | null;
+  keywords: string | null;
+}
+
+export interface SmartSearchResponse {
+  raw_query: string;
+  interpreted_filters: InterpretedFilters;
+  signals: string[];
+  results: EventItem[];
+}
+
+export interface RecommendedEvent {
+  event: EventItem;
+  score: number;
+  reason: string;
+}
+
+export interface CategoryAnalyticsItem {
+  category: string;
+  events_count: number;
+  tickets_sold: number;
+  revenue: number;
+  avg_occupancy_pct: number;
+}
+
+export interface DemandInsightItem {
+  event_id: number;
+  event_code: string;
+  name: string;
+  category: string;
+  date_time: string;
+  seats_available: number;
+  total_seats: number;
+  occupancy_pct: number;
+  days_until_event: number;
+  sell_out_risk: "HIGH" | "MEDIUM" | "LOW";
+  recommended_extra_seats: number;
+  insight_note: string;
+}
+
+export interface AnalyticsSummary {
+  total_events: number;
+  upcoming_events: number;
+  total_confirmed_bookings: number;
+  total_cancelled_bookings: number;
+  cancellation_rate_pct: number;
+  total_tickets_sold: number;
+  total_revenue: number;
+  category_breakdown: CategoryAnalyticsItem[];
+  demand_insights: DemandInsightItem[];
+}
+
+export interface SearchFilterParams {
+  name?: string;
+  venue?: string;
+  category?: string;
+  min_price?: string;
+  max_price?: string;
+  start_date?: string;
+  end_date?: string;
+}
