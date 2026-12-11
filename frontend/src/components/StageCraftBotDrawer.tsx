@@ -146,7 +146,7 @@ export function StageCraftBotDrawer({
             role="dialog"
             aria-modal="true"
             aria-label="StageCraft Showrunner Bot"
-            className="flex h-full w-full flex-col border-l border-white/15 bg-[#101015]/98 text-white shadow-2xl sm:w-[420px]"
+            className="flex h-full w-full flex-col border-l border-white/15 bg-[#101015] text-white shadow-2xl sm:w-[420px]"
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
