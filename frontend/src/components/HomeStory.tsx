@@ -6,7 +6,8 @@ import {
 } from "../hooks/useScrollProgress";
 import type { EventItem } from "../types/api";
 import { formatShortDate, isPastDate } from "../utils/format";
-import { EventArt } from "./EventArt";
+import { QrCode, Ticket } from "lucide-react";
+import { EventArt, selectEventImageSlug } from "./EventArt";
 import { Button } from "./ui/Button";
 
 export interface HomeStoryProps {
@@ -70,23 +71,63 @@ export function HomeStory({
     onActiveSectionChange?.(activeSection);
   }, [activeSection, onActiveSectionChange]);
 
-  const floatingPasses =
-    catalogEvents.length >= 2
-      ? [catalogEvents[0], catalogEvents[Math.min(4, catalogEvents.length - 1)]]
-      : catalogEvents.slice(0, 1);
+  const pickDistinctEvents = (
+    pool: EventItem[],
+    count: number,
+    usedSlugs: Set<string>,
+    usedIds: Set<number>
+  ): EventItem[] => {
+    const picked: EventItem[] = [];
+    for (const ev of pool) {
+      if (picked.length >= count) break;
+      if (usedIds.has(ev.id)) continue;
+      const slug = selectEventImageSlug(ev.category, ev.name, ev.id);
+      if (slug && usedSlugs.has(slug)) continue;
+      if (slug) usedSlugs.add(slug);
+      usedIds.add(ev.id);
+      picked.push(ev);
+    }
+    return picked;
+  };
 
-  const bentoEvents = catalogEvents.slice(0, 6);
+  const usedStorySlugs = new Set<string>(["lights-down", "comedy"]);
+  const usedStoryIds = new Set<number>();
+
+  // Assign distinct visuals to Bento tiles (6), Feature 1 (1), then Hero floating passes (2)
+  const bentoEvents = pickDistinctEvents(catalogEvents, 6, usedStorySlugs, usedStoryIds);
+  if (bentoEvents.length < Math.min(6, catalogEvents.length)) {
+    for (const ev of catalogEvents) {
+      if (bentoEvents.length >= 6) break;
+      if (!bentoEvents.some((item) => item.id === ev.id)) {
+        bentoEvents.push(ev);
+        usedStoryIds.add(ev.id);
+      }
+    }
+  }
   const bentoSpans = getBentoColSpans(bentoEvents.length);
+
+  const featureAvailabilityEvent =
+    pickDistinctEvents(catalogEvents, 1, usedStorySlugs, usedStoryIds)[0] ?? catalogEvents[0];
+
+  const floatingPasses = pickDistinctEvents(catalogEvents, 2, usedStorySlugs, usedStoryIds);
+  if (floatingPasses.length === 0 && catalogEvents.length > 0) {
+    floatingPasses.push(
+      ...(catalogEvents.length >= 2
+        ? [catalogEvents[0], catalogEvents[Math.min(4, catalogEvents.length - 1)]]
+        : catalogEvents.slice(0, 1))
+    );
+  } else if (floatingPasses.length === 1 && catalogEvents.length >= 2) {
+    const fallbackSecond =
+      catalogEvents.find((ev) => ev.id !== floatingPasses[0].id) ?? catalogEvents[0];
+    floatingPasses.push(fallbackSecond);
+  }
 
   const seatsOpen = catalogEvents.reduce((sum, ev) => sum + Math.max(0, ev.seats_available), 0);
   const uniqueCities = new Set(
     catalogEvents.map((ev) => extractCity(ev.venue).toLowerCase()).filter(Boolean)
   ).size;
 
-  const showcasePrimary = catalogEvents[0];
-  const showcaseSecondary = catalogEvents[1] ?? catalogEvents[0];
-  const showcaseTertiary = catalogEvents[2] ?? catalogEvents[0];
-  const showcaseQuaternary = catalogEvents[3] ?? catalogEvents[1] ?? catalogEvents[0];
+  const showcaseTicketEvent = catalogEvents[0];
 
   return (
     <div className="w-full">
@@ -192,9 +233,10 @@ export function HomeStory({
       <div className="sc-pin" ref={pinRef} id="pin">
         <div className="sc-stick">
           <EventArt
-            category={showcasePrimary?.category ?? "concert"}
-            title={showcasePrimary?.name ?? "Live Stage"}
-            seed={showcasePrimary?.id ?? 1}
+            category="concert"
+            title="Lights down showcase"
+            imageSlug="lights-down"
+            seed={1}
             width={1200}
             height={750}
             className="sc-stick-art"
@@ -228,9 +270,9 @@ export function HomeStory({
           </div>
           <div className="sc-shot" data-grow="">
             <EventArt
-              category={showcaseSecondary?.category ?? "conference"}
-              title={showcaseSecondary?.name ?? "Live availability"}
-              seed={showcaseSecondary?.id ?? 2}
+              category={featureAvailabilityEvent?.category ?? "conference"}
+              title={featureAvailabilityEvent?.name ?? "Live availability showcase"}
+              seed={featureAvailabilityEvent?.id ?? 2}
               width={1200}
               height={600}
               className="h-full w-full object-cover"
@@ -250,9 +292,10 @@ export function HomeStory({
           </p>
           <div className="sc-shot" data-grow="">
             <EventArt
-              category={showcaseQuaternary?.category ?? "theatre"}
-              title={showcaseQuaternary?.name ?? "Price snapshot"}
-              seed={showcaseQuaternary?.id ?? 4}
+              category="comedy"
+              title="Price snapshot showcase"
+              imageSlug="comedy"
+              seed={4}
               width={1200}
               height={600}
               className="h-full w-full object-cover"
@@ -270,15 +313,36 @@ export function HomeStory({
           <p className="sc-feat-copy">
             Every confirmed booking gets its own reference code and a printable ticket.
           </p>
-          <div className="sc-shot" data-grow="">
-            <EventArt
-              category={showcaseTertiary?.category ?? "workshop"}
-              title={showcaseTertiary?.name ?? "E-ticket pass"}
-              seed={showcaseTertiary?.id ?? 3}
-              width={1200}
-              height={600}
-              className="h-full w-full object-cover"
-            />
+          <div
+            className="sc-shot relative flex flex-col justify-between overflow-hidden border border-white/15 bg-gradient-to-br from-[#121218] via-[#171722] to-[#08080c] p-6 text-left text-white shadow-2xl sm:flex-row sm:items-center sm:p-10"
+            data-grow=""
+          >
+            <div className="max-w-md space-y-3">
+              <span className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-accent">
+                <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
+                Printable E-Ticket Pass
+              </span>
+              <h4 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                {showcaseTicketEvent?.name ?? "StageCraft Verified Admission"}
+              </h4>
+              <p className="text-sm text-stage-muted">
+                {showcaseTicketEvent
+                  ? `${formatShortDate(showcaseTicketEvent.date_time)} • ${showcaseTicketEvent.venue}`
+                  : "Confirmed digital pass with instant print stylesheet support."}
+              </p>
+            </div>
+            <div className="mt-6 flex items-center gap-5 border-t border-dashed border-white/20 pt-5 sm:mt-0 sm:border-l sm:border-t-0 sm:pl-8 sm:pt-0">
+              <div className="rounded-2xl border border-white/15 bg-white p-3 text-[#111]">
+                <QrCode className="h-16 w-16" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-[11px] uppercase tracking-widest text-stage-muted">Reference</p>
+                <p className="font-mono text-base font-bold text-accent">
+                  {showcaseTicketEvent?.event_code ?? "SC-PASS"}
+                </p>
+                <p className="mt-1 text-xs text-stage-muted">Locked fare &amp; clean print stub</p>
+              </div>
+            </div>
           </div>
         </section>
       </div>

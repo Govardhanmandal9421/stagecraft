@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 export interface EventArtProps {
   category: string;
   title?: string;
+  imageSlug?: string;
   seed?: number;
   width?: number;
   height?: number;
@@ -298,6 +299,7 @@ const TOPIC_IMAGE_RULES: ReadonlyArray<{ pattern: RegExp; slug: string }> = [
   { pattern: /\b(electronica|edm|dj|synth|sunset arena|club night|rave)\b/i, slug: "concert-edm" },
   { pattern: /\b(acoustic|symphony|unplugged|orchestra|arijit|sufi|classical)\b/i, slug: "concert-acoustic" },
   { pattern: /\b(genai|nlp|llm|neural|open[- ]source genai)\b/i, slug: "conference-genai" },
+  { pattern: /\b(seminar|fireside|panel|talk|meetup|symposium|lecture)\b/i, slug: "conference-seminar" },
   { pattern: /\b(conclave|craftsmanship|keynote|summit|conference)\b/i, slug: "conference" },
   { pattern: /\b(hack ?night|hackathon|community craft|jam)\b/i, slug: "workshop-hack" },
   { pattern: /\b(bootcamp|workshop|fastapi|docker|pytorch|lab|training)\b/i, slug: "workshop" },
@@ -307,51 +309,95 @@ const TOPIC_IMAGE_RULES: ReadonlyArray<{ pattern: RegExp; slug: string }> = [
 ];
 
 const CATEGORY_IMAGE_ALIASES: Readonly<Record<string, string[]>> = {
-  concert: ["concert"],
-  music: ["music", "concert"],
-  conference: ["conference"],
-  tech: ["tech", "conference"],
-  workshop: ["workshop"],
+  concert: ["concert", "concert-edm", "concert-acoustic"],
+  music: ["music", "concert", "concert-edm", "concert-acoustic"],
+  conference: ["conference", "conference-seminar", "conference-genai"],
+  tech: ["tech", "conference", "conference-genai", "conference-seminar"],
+  workshop: ["workshop", "workshop-hack"],
   sports: ["sports"],
   theatre: ["theatre"],
   comedy: ["comedy"],
 };
 
-/**
- * Resolves prioritized `/images/<slug>.jpg` stems matching the event title/topic first,
- * followed by category and category alias fallbacks.
- */
-export function resolveEventImageCandidates(category: string, title = ""): string[] {
-  const candidates: string[] = [];
-  const pushUnique = (slug: string) => {
-    const clean = slug.trim().toLowerCase();
-    if (clean && !candidates.includes(clean)) {
-      candidates.push(clean);
-    }
-  };
+function pushUniqueSlug(list: string[], slug: string | undefined) {
+  const clean = slug?.trim().toLowerCase();
+  if (clean && !list.includes(clean)) {
+    list.push(clean);
+  }
+}
 
+function getExplicitImageCandidates(title = "", imageSlug?: string): string[] {
+  const explicit: string[] = [];
+  pushUniqueSlug(explicit, imageSlug);
   if (title.trim()) {
     for (const rule of TOPIC_IMAGE_RULES) {
       if (rule.pattern.test(title)) {
-        pushUnique(rule.slug);
+        pushUniqueSlug(explicit, rule.slug);
       }
     }
   }
+  return explicit;
+}
 
+function getCategoryImagePool(category: string): string[] {
   const normalizedCategory = category.trim().toLowerCase();
+  const pool: string[] = [];
   if (normalizedCategory) {
-    pushUnique(normalizedCategory);
+    pushUniqueSlug(pool, normalizedCategory);
     for (const alias of CATEGORY_IMAGE_ALIASES[normalizedCategory] ?? []) {
-      pushUnique(alias);
+      pushUniqueSlug(pool, alias);
     }
   }
+  return pool;
+}
 
-  return candidates;
+/**
+ * Resolves prioritized `/images/<slug>.jpg` stems matching explicit overrides & event titles first,
+ * followed by category and alias candidates.
+ */
+export function resolveEventImageCandidates(
+  category: string,
+  title = "",
+  imageSlug?: string
+): string[] {
+  const merged = [...getExplicitImageCandidates(title, imageSlug)];
+  for (const slug of getCategoryImagePool(category)) {
+    pushUniqueSlug(merged, slug);
+  }
+  return merged;
+}
+
+/**
+ * Selects the single best available image slug for an event. Explicit topic/imageSlug matches win;
+ * otherwise rotates available category variants by `seed` so same-category events diverge.
+ */
+export function selectEventImageSlug(
+  category: string,
+  title = "",
+  seed = 0,
+  availableImages?: string[],
+  failedSlugs: string[] = [],
+  imageSlug?: string
+): string | undefined {
+  const available = availableImages ?? getBuildAvailableImages();
+  const isUsable = (slug: string) => available.includes(slug) && !failedSlugs.includes(slug);
+
+  const explicit = getExplicitImageCandidates(title, imageSlug).find(isUsable);
+  if (explicit) {
+    return explicit;
+  }
+
+  const usablePool = getCategoryImagePool(category).filter(isUsable);
+  if (usablePool.length === 0) {
+    return undefined;
+  }
+  return usablePool[Math.abs(Math.trunc(seed)) % usablePool.length];
 }
 
 export function EventArt({
   category,
   title = "",
+  imageSlug,
   seed = 0,
   width = 660,
   height = 440,
@@ -363,16 +409,19 @@ export function EventArt({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [failedSlugs, setFailedSlugs] = useState<string[]>([]);
 
-  const availableList = availableImages ?? getBuildAvailableImages();
-  const candidates = resolveEventImageCandidates(category, title);
-  const selectedSlug = candidates.find(
-    (slug) => availableList.includes(slug) && !failedSlugs.includes(slug)
+  const selectedSlug = selectEventImageSlug(
+    category,
+    title,
+    seed,
+    availableImages,
+    failedSlugs,
+    imageSlug
   );
   const hasPhoto = Boolean(selectedSlug);
 
   useEffect(() => {
     setFailedSlugs([]);
-  }, [category, title]);
+  }, [category, title, imageSlug]);
 
   useEffect(() => {
     if (hasPhoto) return;

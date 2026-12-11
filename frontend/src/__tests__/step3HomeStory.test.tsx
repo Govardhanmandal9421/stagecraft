@@ -105,4 +105,30 @@ describe("Step 3: HomeStory scroll narrative and live counts", () => {
     );
     expect(screen.getByRole("button", { name: /pune comedy/i }).className).toContain("col-span-3");
   });
+
+  it("avoids repeating the same event imagery across Hero passes, Bento tiles, Lights down, and Feature sections", () => {
+    const richCatalog = [
+      makeEvent({ id: 1, name: "Incubyte Software Craftsmanship & AI Conclave", category: "conference" }),
+      makeEvent({ id: 2, name: "Arijit & Symphony Unplugged Live", category: "concert" }),
+      makeEvent({ id: 3, name: "Seminar", category: "conference" }),
+      makeEvent({ id: 4, name: "Production FastAPI, Docker & PyTorch Bootcamp", category: "workshop" }),
+      makeEvent({ id: 5, name: "Open-Source Craft & Community Hack Night", category: "workshop" }),
+      makeEvent({ id: 6, name: "Deccan Midnight Half Marathon", category: "sports" }),
+      makeEvent({ id: 7, name: "The Pragmatic Guild: Modern Stage Play", category: "theatre" }),
+      makeEvent({ id: 8, name: "IndiElectronica Sunset Arena", category: "concert" }),
+      makeEvent({ id: 9, name: "Applied NLP & Open-Source GenAI Summit", category: "conference" }),
+    ];
+
+    const { container } = render(
+      <HomeStory catalogEvents={richCatalog} onSelectEventToBook={vi.fn()} onJumpToCatalog={vi.fn()}>
+        <div data-testid="catalog-slot" />
+      </HomeStory>
+    );
+
+    const storyImgs = Array.from(container.querySelectorAll("header img, [aria-labelledby='bento-heading'] img, #pin img, #why img"));
+    const srcs = storyImgs.map((el) => el.getAttribute("src"));
+    // Every image displayed across the narrative sections must be unique
+    expect(srcs.length).toBeGreaterThanOrEqual(9);
+    expect(new Set(srcs).size).toBe(srcs.length);
+  });
 });

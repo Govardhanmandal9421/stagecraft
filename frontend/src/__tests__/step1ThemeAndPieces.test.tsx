@@ -151,6 +151,54 @@ describe("Step 1: Theme and shared pieces", () => {
     expect(
       screen.getByRole("img", { name: "Open-Source Craft & Community Hack Night" })
     ).toHaveAttribute("src", "/images/workshop-hack.jpg");
+
+    rerender(
+      <EventArt
+        category="conference"
+        title="Seminar"
+        seed={3}
+        availableImages={["conference", "conference-seminar", "conference-genai"]}
+      />
+    );
+    expect(screen.getByRole("img", { name: "Seminar" })).toHaveAttribute(
+      "src",
+      "/images/conference-seminar.jpg"
+    );
+
+    rerender(
+      <EventArt
+        category="concert"
+        title="Lights Down Reveal"
+        imageSlug="lights-down"
+        seed={1}
+        availableImages={["concert-acoustic", "lights-down"]}
+      />
+    );
+    expect(screen.getByRole("img", { name: "Lights Down Reveal" })).toHaveAttribute(
+      "src",
+      "/images/lights-down.jpg"
+    );
+
+    // Two generic same-category events without unique keywords rotate deterministically across the category pool
+    rerender(
+      <EventArt
+        category="concert"
+        title="Evening Showcase A"
+        seed={0}
+        availableImages={["concert-edm", "concert-acoustic"]}
+      />
+    );
+    const srcA = screen.getByRole("img", { name: "Evening Showcase A" }).getAttribute("src");
+    rerender(
+      <EventArt
+        category="concert"
+        title="Evening Showcase B"
+        seed={1}
+        availableImages={["concert-edm", "concert-acoustic"]}
+      />
+    );
+    const srcB = screen.getByRole("img", { name: "Evening Showcase B" }).getAttribute("src");
+    expect(srcA).not.toBe(srcB);
   });
 
   it("schedules requestAnimationFrame on scroll, cleans up on unmount, and respects reduced motion", () => {
