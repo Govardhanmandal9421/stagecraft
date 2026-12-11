@@ -1,0 +1,20 @@
+# Render Blueprint for zero-config single-service container deploy
+services:
+  - type: web
+    name: stagecraft
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        value: sqlite:///./data/stagecraft.db
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: SEED_DEMO_DATA
+        value: "true"
+      - key: SEED_USER_NAME
+        value: Aarav Mehta
+      - key: SEED_USER_EMAIL
+        value: attendee@stagecraft.dev

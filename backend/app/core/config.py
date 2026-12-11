@@ -25,13 +25,16 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 1440
 
     cors_origins: str = "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173"
+    cors_origin_regex: str = (
+        r"https://.*\.(pages\.dev|workers\.dev|fly\.dev|vercel\.app|onrender\.com)$"
+    )
 
     seed_demo_data: bool = True
     seed_admin_name: str = "StageCraft Admin"
     seed_admin_email: str = "admin@stagecraft.dev"
     seed_admin_password: str = "Admin@123!"
-    seed_user_name: str = "Govardhan Mandal"
-    seed_user_email: str = "govardhan@stagecraft.dev"
+    seed_user_name: str = "Aarav Mehta"
+    seed_user_email: str = "attendee@stagecraft.dev"
     seed_user_password: str = "User@123!"
 
     @property

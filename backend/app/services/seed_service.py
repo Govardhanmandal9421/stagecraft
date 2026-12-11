@@ -291,9 +291,7 @@ def _create_default_organizers_and_links(session: Session, attendee: User) -> No
         session.refresh(org)
 
     by_slug = {o.slug: o for o in organizers}
-    events_by_code = {
-        ev.event_code: ev for ev in session.scalars(select(Event)).all()
-    }
+    events_by_code = {ev.event_code: ev for ev in session.scalars(select(Event)).all()}
 
     assignments = [
         ("SC-CONF-201", "pune-craft-tech-guild", "new_event"),

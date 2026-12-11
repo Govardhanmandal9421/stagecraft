@@ -187,9 +187,7 @@ class BookingService:
         event = self._booking_repo.add_seats_atomic(event_id=event_id, seats=seats)
         return EventPublic.model_validate(event)
 
-    def list_my_bookings(
-        self, user_id: int, now: datetime | None = None
-    ) -> list[BookingPublic]:
+    def list_my_bookings(self, user_id: int, now: datetime | None = None) -> list[BookingPublic]:
         """List all bookings belonging to the authenticated user."""
         current_time = now or utc_now()
         bookings = self._booking_repo.list_by_user(user_id=user_id)
@@ -208,10 +206,9 @@ class BookingService:
         return self._to_public(booking, current_time)
 
     def _to_public(self, booking: Booking, now: datetime) -> BookingPublic:
-        can_cancel = (
-            booking.status == "confirmed"
-            and ensure_utc(booking.event.date_time) > ensure_utc(now)
-        )
+        can_cancel = booking.status == "confirmed" and ensure_utc(
+            booking.event.date_time
+        ) > ensure_utc(now)
         return BookingPublic(
             id=booking.id,
             booking_reference=booking.booking_reference,

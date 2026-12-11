@@ -111,9 +111,7 @@ class EventService:
             "series_slug",
             "past_avg_attendance_pct",
         }
-        updates = payload.model_dump(
-            exclude_unset=True, exclude_none=True, exclude=series_fields
-        )
+        updates = payload.model_dump(exclude_unset=True, exclude_none=True, exclude=series_fields)
         if "event_code" in updates:
             collision = self._event_repo.get_by_code(updates["event_code"])
             if collision is not None and collision.id != event.id:

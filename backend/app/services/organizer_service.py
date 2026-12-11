@@ -150,9 +150,7 @@ class OrganizerService:
 
         # Load committee <-> partner firm alliance graph across all organizers
         alliance_links = list(self._session.scalars(select(CommitteeFirmLink)).all())
-        all_orgs_by_id = {
-            o.id: o for o in self._session.scalars(select(Organizer)).all()
-        }
+        all_orgs_by_id = {o.id: o for o in self._session.scalars(select(Organizer)).all()}
         partners_by_committee: dict[int, list[CommitteeMemberSummary]] = {}
         committees_by_firm: dict[int, list[str]] = {}
         for link in alliance_links:

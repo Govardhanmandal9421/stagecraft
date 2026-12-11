@@ -34,9 +34,7 @@ class ProfileService:
         Returns:
             Normalized public preference settings including consent flag.
         """
-        pref = self._session.scalar(
-            select(UserPreference).where(UserPreference.user_id == user_id)
-        )
+        pref = self._session.scalar(select(UserPreference).where(UserPreference.user_id == user_id))
         if pref is None:
             user = self._session.get(User, user_id)
             return UserPreferencesPublic(
@@ -60,9 +58,7 @@ class ProfileService:
         Returns:
             Updated preference configuration persisted in database.
         """
-        pref = self._session.scalar(
-            select(UserPreference).where(UserPreference.user_id == user_id)
-        )
+        pref = self._session.scalar(select(UserPreference).where(UserPreference.user_id == user_id))
         categories_csv = ",".join(payload.preferred_categories)
         if pref is None:
             pref = UserPreference(
@@ -112,9 +108,7 @@ class ProfileService:
         managed_events = 0
         total_managed_seats = 0
         if user.role == "admin":
-            managed_events = int(
-                self._session.scalar(select(func.count(Event.id))) or 0
-            )
+            managed_events = int(self._session.scalar(select(func.count(Event.id))) or 0)
             total_managed_seats = int(
                 self._session.scalar(select(func.coalesce(func.sum(Event.total_seats), 0))) or 0
             )

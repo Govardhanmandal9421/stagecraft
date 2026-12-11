@@ -127,7 +127,7 @@ describe("Steps 5-6: Booking Dialog, Monochrome E-Ticket, My Bookings Tabs, and 
     const { unmount } = render(
       <TicketPassModal
         booking={sampleBookings[0]}
-        holderName="Govardhan Mandal"
+        holderName="Aarav Mehta"
         onClose={vi.fn()}
       />
     );
@@ -145,7 +145,7 @@ describe("Steps 5-6: Booking Dialog, Monochrome E-Ticket, My Bookings Tabs, and 
     render(
       <MyBookingsView
         bookings={sampleBookings}
-        holderName="Govardhan Mandal"
+        holderName="Aarav Mehta"
         loading={false}
         onCancelBooking={onCancel}
         onBrowseEvents={vi.fn()}

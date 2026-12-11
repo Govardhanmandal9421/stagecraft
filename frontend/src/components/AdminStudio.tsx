@@ -389,7 +389,7 @@ export function AdminStudio({
                           </div>
                           <p className="mt-1.5 text-stage-muted tabular-nums">
                             <strong className="text-accent">
-                              {formatCurrency(item.confirmed_revenue)}
+                              {formatCurrency(item.confirmed_revenue, false)}
                             </strong>{" "}
                             rev • <strong className="text-emerald-300">{item.fill_rate_pct}%</strong>{" "}
                             fill

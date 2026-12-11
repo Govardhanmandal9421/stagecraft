@@ -25,8 +25,8 @@ const dummyEvent: EventItem = {
 
 const dummySummary: ProfileSummary = {
   user_id: 2,
-  name: "Govardhan Mandal",
-  email: "govardhan@stagecraft.dev",
+  name: "Aarav Mehta",
+  email: "attendee@stagecraft.dev",
   role: "user",
   confirmed_bookings: 3,
   active_subscriptions: 2,
@@ -48,7 +48,7 @@ describe("Stage 2: User Profile & Responsible AI UI", () => {
 
     render(<ProfileView summary={dummySummary} loading={false} onSavePreferences={onSave} />);
 
-    expect(screen.getByText(/govardhan mandal/i)).toBeInTheDocument();
+    expect(screen.getByText(/aarav mehta/i)).toBeInTheDocument();
     expect(screen.getByText(/zero personal data leaves stagecraft/i)).toBeInTheDocument();
 
     const consentSwitch = screen.getByRole("switch", {

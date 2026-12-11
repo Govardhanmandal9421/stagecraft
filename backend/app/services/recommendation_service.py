@@ -142,9 +142,7 @@ class RecommendationService:
         # Inject 1 anti-filter-bubble exploratory pick outside dominant/preferred categories
         dominant_cats = profile_cats | set(category_counts.keys())
         if include_diversity_slot and limit >= 2 and dominant_cats and len(scored) >= 2:
-            outside = [
-                item for item in scored if item.event.category.lower() not in dominant_cats
-            ]
+            outside = [item for item in scored if item.event.category.lower() not in dominant_cats]
             if outside:
                 chosen = outside[0]
                 primary_pool = [item for item in scored if item.event.id != chosen.event.id]
@@ -163,9 +161,7 @@ class RecommendationService:
     def _get_user_preference(self, user_id: int) -> UserPreference | None:
         if self._session is None:
             return None
-        return self._session.scalar(
-            select(UserPreference).where(UserPreference.user_id == user_id)
-        )
+        return self._session.scalar(select(UserPreference).where(UserPreference.user_id == user_id))
 
     def _get_subscribed_event_hosts(self, user_id: int) -> dict[int, str]:
         if self._session is None:

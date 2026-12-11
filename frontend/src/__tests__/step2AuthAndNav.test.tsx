@@ -47,8 +47,8 @@ describe("Step 2: Dark AuthView and Slim Blurred Navbar", () => {
       <Navbar
         user={{
           id: 2,
-          name: "Govardhan Mandal",
-          email: "govardhan@stagecraft.dev",
+          name: "Aarav Mehta",
+          email: "attendee@stagecraft.dev",
           role: "user",
           created_at: "2026-12-11T00:00:00Z",
         }}
