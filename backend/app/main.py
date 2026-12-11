@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routers import auth, events
+from app.api.routers import auth, bookings, events
 from app.core.config import Settings, get_settings
 from app.core.database import Base, create_db_engine
 from app.core.exceptions import (
@@ -63,6 +63,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     _register_exception_handlers(application)
     application.include_router(auth.router)
     application.include_router(events.router)
+    application.include_router(bookings.router)
 
     @application.get("/api/health", tags=["Health"])
     def health_check() -> dict[str, str]:

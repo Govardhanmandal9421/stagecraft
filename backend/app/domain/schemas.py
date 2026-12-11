@@ -186,3 +186,56 @@ class EventSearchCriteria:
     max_price: float | None = None
     query: str | None = None
     include_past: bool = False
+
+
+class BookTicketsRequest(BaseModel):
+    """Payload for booking tickets for an event."""
+
+    tickets: Any
+
+    @field_validator("tickets")
+    @classmethod
+    def validate_tickets(cls, value: Any) -> int:
+        return _validate_whole_int(value, minimum=1)
+
+
+class AddSeatsRequest(BaseModel):
+    """Payload for adding extra seats to an event (Admin only)."""
+
+    seats: Any
+
+    @field_validator("seats")
+    @classmethod
+    def validate_seats(cls, value: Any) -> int:
+        return _validate_whole_int(value, minimum=1)
+
+
+class BookingEventSummary(BaseModel):
+    """Snapshot of event information attached to a booking."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    event_code: str
+    name: str
+    venue: str
+    category: str
+    date_time: datetime
+    ticket_price: float
+
+
+class BookingPublic(BaseModel):
+    """Public representation of a user's booking."""
+
+    id: int
+    booking_reference: str
+    user_id: int
+    event_id: int
+    tickets: int
+    unit_price: float
+    total_price: float
+    status: str
+    booked_at: datetime
+    cancelled_at: datetime | None
+    can_cancel: bool
+    event: BookingEventSummary

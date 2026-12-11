@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Protocol
 
-from app.domain.models import Event, User
+from app.domain.models import Booking, Event, User
 from app.domain.schemas import EventSearchCriteria
 
 
@@ -33,3 +33,19 @@ class EventRepositoryProtocol(Protocol):
     def save(self, event: Event) -> Event: ...
 
     def delete(self, event: Event) -> None: ...
+
+
+class BookingRepositoryProtocol(Protocol):
+    """Persistence contract for atomic ticket bookings and cancellations."""
+
+    def list_by_user(self, user_id: int) -> list[Booking]: ...
+
+    def create_booking_atomic(
+        self, user_id: int, event_id: int, tickets: int, now: datetime
+    ) -> Booking: ...
+
+    def add_seats_atomic(self, event_id: int, seats: int) -> Event: ...
+
+    def cancel_booking_atomic(
+        self, booking_id: int, user_id: int, now: datetime
+    ) -> Booking: ...

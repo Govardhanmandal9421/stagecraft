@@ -9,9 +9,11 @@ from app.core.database import get_db
 from app.core.exceptions import ForbiddenError, UnauthorizedError
 from app.core.security import BcryptPasswordHasher, JWTTokenService
 from app.domain.models import User
+from app.repositories.booking_repo import SQLAlchemyBookingRepository
 from app.repositories.event_repo import SQLAlchemyEventRepository
 from app.repositories.user_repo import SQLAlchemyUserRepository
 from app.services.auth_service import AuthService
+from app.services.booking_service import BookingService
 from app.services.event_service import EventService
 
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -41,6 +43,11 @@ def get_auth_service(
 def get_event_service(db: Session = Depends(get_db)) -> EventService:
     """Construct EventService with concrete SQLAlchemy EventRepository."""
     return EventService(event_repo=SQLAlchemyEventRepository(db))
+
+
+def get_booking_service(db: Session = Depends(get_db)) -> BookingService:
+    """Construct BookingService with atomic SQLAlchemy BookingRepository."""
+    return BookingService(booking_repo=SQLAlchemyBookingRepository(db))
 
 
 def get_current_user(
