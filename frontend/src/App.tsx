@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import {
   analyticsApi,
@@ -55,10 +55,17 @@ export default function App() {
   const [hostFilter, setHostFilter] = useState<OrganizerItem | null>(null);
   const [draftConcept, setDraftConcept] = useState<EventPayload | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   const showToast = useCallback((message: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToast(message);
-    window.setTimeout(() => setToast(null), 4000);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 4000);
   }, []);
 
   const refreshAllData = useCallback(async (currentUser: User) => {
@@ -234,7 +241,7 @@ export default function App() {
         className={
           activeTab === "events"
             ? "w-full"
-            : "min-h-screen bg-canvas text-ink px-4 pb-12 pt-20 sm:px-6 lg:px-8"
+            : "min-h-screen bg-[#000000] px-4 pb-16 pt-20 text-white sm:px-6 lg:px-8"
         }
       >
         <div className={activeTab === "events" ? "w-full" : "mx-auto max-w-7xl"}>

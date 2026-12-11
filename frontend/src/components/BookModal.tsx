@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Calendar, MapPin, Minus, Plus, Ticket, X } from "lucide-react";
 import type { EventItem } from "../types/api";
 import { formatCurrency, formatEventDate } from "../utils/format";
+import { EventArt } from "./EventArt";
 
 interface BookModalProps {
   event: EventItem;
@@ -10,6 +11,10 @@ interface BookModalProps {
   onConfirm: (eventId: number, tickets: number) => Promise<void>;
 }
 
+/**
+ * Prototype-styled ticket reservation dialog with artwork header, quantity stepper,
+ * Escape close support, double-submit protection, and inline server error feedback.
+ */
 export function BookModal({ event, initialTickets = 1, onClose, onConfirm }: BookModalProps) {
   const maxAllowed = Math.max(1, event.seats_available);
   const [tickets, setTickets] = useState(() =>
@@ -19,6 +24,14 @@ export function BookModal({ event, initialTickets = 1, onClose, onConfirm }: Boo
   const [error, setError] = useState<string | null>(null);
 
   const totalCost = event.ticket_price * tickets;
+
+  useEffect(() => {
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -38,68 +51,81 @@ export function BookModal({ event, initialTickets = 1, onClose, onConfirm }: Boo
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-labelledby="book-modal-title"
     >
-      <div className="w-full max-w-md overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-2xl">
-        <div className="flex items-start justify-between border-b border-stone-100 px-6 py-5">
-          <div>
-            <span className="font-mono text-xs font-semibold text-rose-600">
+      <div className="max-h-[92svh] w-full max-w-[520px] overflow-y-auto rounded-[24px] border border-white/15 bg-[#1c1c1e] text-white shadow-2xl">
+        <div className="relative h-44 w-full overflow-hidden bg-black">
+          <EventArt
+            category={event.category}
+            title={event.name}
+            seed={event.id}
+            width={1040}
+            height={400}
+            className="h-full w-full object-cover"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1c1c1e] via-black/25 to-black/60"
+          />
+          <div className="absolute inset-x-0 top-0 flex items-center justify-between p-4">
+            <span className="rounded-full bg-black/65 px-3 py-1 font-mono text-xs font-semibold text-accent backdrop-blur-md">
               {event.event_code}
             </span>
-            <h3 id="book-modal-title" className="mt-0.5 font-display text-xl font-bold text-ink">
-              Confirm Ticket Reservation
-            </h3>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close booking dialog"
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-black/90"
+            >
+              <X className="h-5 w-5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close booking dialog"
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-stone-100 hover:text-slate-700"
-          >
-            <X className="h-5 w-5" />
-          </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5 px-6 py-5">
-          <div className="rounded-2xl bg-stone-50 p-4">
-            <p className="font-semibold text-slate-900">{event.name}</p>
-            <div className="mt-2 space-y-1 text-xs text-slate-600">
-              <p className="flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5 text-slate-400" />
+        <form onSubmit={handleSubmit} className="space-y-5 p-6">
+          <div>
+            <h3 id="book-modal-title" className="text-xl font-semibold tracking-tight text-white">
+              Confirm Ticket Reservation
+            </h3>
+            <p className="mt-1 text-base font-medium text-accent">{event.name}</p>
+            <div className="mt-2.5 space-y-1 text-xs text-stage-muted">
+              <p className="flex items-center gap-2">
+                <Calendar className="h-3.5 w-3.5 text-accent" />
                 {formatEventDate(event.date_time)}
               </p>
-              <p className="flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5 text-slate-400" />
+              <p className="flex items-center gap-2">
+                <MapPin className="h-3.5 w-3.5 text-accent" />
                 {event.venue}
               </p>
             </div>
           </div>
 
           {error && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-400/40 bg-rose-950/75 px-4 py-2.5 text-xs font-medium text-rose-200"
+            >
               {error}
             </div>
           )}
 
-          <div>
-            <div className="flex items-center justify-between">
-              <label htmlFor="ticket-qty" className="text-xs font-semibold text-slate-700">
-                Number of Tickets
+          <div className="flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/5 p-4">
+            <div>
+              <label htmlFor="ticket-qty" className="block text-xs font-semibold text-white">
+                Tickets
               </label>
-              <span className="text-xs text-slate-500">
-                {event.seats_available} seats left
-              </span>
+              <span className="text-xs text-stage-muted">{event.seats_available} seats left</span>
             </div>
 
-            <div className="mt-2 flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 aria-label="Decrease tickets"
                 onClick={() => setTickets((q) => Math.max(1, q - 1))}
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-300 bg-white text-slate-700 hover:bg-stone-50"
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
               >
                 <Minus className="h-4 w-4" />
               </button>
@@ -111,46 +137,47 @@ export function BookModal({ event, initialTickets = 1, onClose, onConfirm }: Boo
                 step={1}
                 value={tickets}
                 onChange={(e) => setTickets(Math.max(1, Number(e.target.value) || 1))}
-                className="w-20 rounded-xl border border-stone-300 py-2 text-center font-mono text-base font-bold text-slate-900"
+                className="w-16 rounded-xl border border-white/15 bg-black/50 py-2 text-center font-mono text-lg font-bold text-white tabular-nums outline-none focus:border-accent"
               />
               <button
                 type="button"
                 aria-label="Increase tickets"
                 onClick={() => setTickets((q) => Math.min(maxAllowed, q + 1))}
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-300 bg-white text-slate-700 hover:bg-stone-50"
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
               >
                 <Plus className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-          <div className="flex items-center justify-between rounded-2xl border border-stone-200 bg-stone-50/70 px-4 py-3">
+          <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-black/40 px-4 py-3.5">
             <div>
-              <p className="text-xs text-slate-500">Total Locked Price</p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs font-medium text-stage-muted">Locked Total Price</p>
+              <p className="text-xs text-stage-muted">
                 {tickets} × {formatCurrency(event.ticket_price)}
               </p>
             </div>
-            <p className="font-display text-2xl font-bold text-slate-900">
+            <p className="text-3xl font-bold text-white tabular-nums">
               {formatCurrency(totalCost)}
             </p>
           </div>
 
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 rounded-xl border border-stone-300 py-2.5 text-sm font-semibold text-slate-700 hover:bg-stone-50"
-            >
-              Cancel
-            </button>
+          <div className="space-y-2.5 pt-1">
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-rose-700 disabled:opacity-60"
+              aria-busy={submitting}
+              className="inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-[#111] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Ticket className="h-4 w-4" />
               {submitting ? "Reserving..." : "Confirm Booking"}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[46px] w-full rounded-xl bg-white/10 text-xs font-semibold text-white transition hover:bg-white/15"
+            >
+              Close
             </button>
           </div>
         </form>

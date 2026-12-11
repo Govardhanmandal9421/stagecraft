@@ -464,6 +464,40 @@ body.light .sc-curve {
   .no-print {
     display: none !important;
   }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  body.print-ticket-active #root > div > :not([data-printable-pass-root]) {
+    display: none !important;
+  }
+
+  [data-printable-pass-root] {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    backdrop-filter: none !important;
+  }
+
+  #printable-pass {
+    max-width: 100% !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 1.5px solid #000000 !important;
+    box-shadow: none !important;
+    page-break-inside: avoid;
+  }
+
+  #printable-pass * {
+    color: #000000 !important;
+    background: transparent !important;
+    border-color: #333333 !important;
+  }
 }
 
 .sc-no-scrollbar {
