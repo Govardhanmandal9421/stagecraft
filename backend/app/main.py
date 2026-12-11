@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session
 
 from app.api.routers import analytics, auth, bookings, events
 from app.core.config import Settings, get_settings
@@ -17,6 +18,7 @@ from app.core.exceptions import (
     UnauthorizedError,
 )
 from app.domain import models  # noqa: F401 - ensure ORM metadata registers tables
+from app.services.seed_service import seed_demo_data
 
 
 def _register_exception_handlers(application: FastAPI) -> None:
@@ -43,6 +45,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(_app: FastAPI):
         engine = create_db_engine(cfg.normalized_database_url)
         Base.metadata.create_all(bind=engine)
+        if cfg.seed_demo_data:
+            with Session(engine) as session:
+                seed_demo_data(session, cfg)
         yield
 
     application = FastAPI(

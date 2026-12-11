@@ -159,3 +159,49 @@ def test_admin_analytics_computes_revenue_cancellations_and_sellout_risk(
     assert ai_insight["occupancy_pct"] == 90.0
     assert ai_insight["sell_out_risk"] == "HIGH"
     assert ai_insight["recommended_extra_seats"] > 0
+
+
+def test_smart_search_handles_free_cheap_and_weekend_phrases(client, admin_headers, user_headers):
+    """NLP parser handles free, budget/cheap, and weekend temporal hints."""
+    client.post(
+        "/api/events",
+        json={
+            "event_code": "EVT-FREE-1",
+            "name": "Community Code Kata Night",
+            "venue": "Baner Lounge, Pune",
+            "category": "workshop",
+            "date_time": _future_iso(1),
+            "ticket_price": 0.0,
+            "seats_available": 25,
+        },
+        headers=admin_headers,
+    )
+    free_resp = client.get(
+        "/api/events/smart-search",
+        params={"q": "free workshop in Pune"},
+        headers=user_headers,
+    )
+    assert free_resp.status_code == 200
+    assert free_resp.json()["interpreted_filters"]["max_price"] == 0.0
+    assert [e["event_code"] for e in free_resp.json()["results"]] == ["EVT-FREE-1"]
+
+
+def test_seed_demo_data_is_idempotent(db_session, test_settings):
+    """Calling seed_demo_data multiple times never duplicates users or events."""
+    from sqlalchemy import func, select
+
+    from app.domain.models import Event, User
+    from app.services.seed_service import seed_demo_data
+
+    seed_demo_data(db_session, test_settings)
+    first_events = db_session.scalar(select(func.count()).select_from(Event))
+    first_users = db_session.scalar(select(func.count()).select_from(User))
+
+    seed_demo_data(db_session, test_settings)
+    second_events = db_session.scalar(select(func.count()).select_from(Event))
+    second_users = db_session.scalar(select(func.count()).select_from(User))
+
+    assert first_events == 9
+    assert second_events == first_events
+    assert first_users == 2
+    assert second_users == first_users

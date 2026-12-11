@@ -1,0 +1,204 @@
+"""Idempotent startup database seeder for demo accounts, events, and sample bookings."""
+
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings
+from app.core.security import BcryptPasswordHasher
+from app.domain.models import Booking, Event, User
+
+
+def _offset_dt(days: int, hour: int = 18) -> datetime:
+    base = (datetime.now(UTC) + timedelta(days=days)).replace(
+        hour=hour, minute=0, second=0, microsecond=0
+    )
+    return base
+
+
+def seed_demo_data(session: Session, settings: Settings) -> None:
+    """Populate initial demo admin, attendee user, events, and bookings if empty."""
+    hasher = BcryptPasswordHasher()
+
+    admin = session.scalar(select(User).where(User.email == settings.seed_admin_email.lower()))
+    if admin is None:
+        admin = User(
+            name=settings.seed_admin_name,
+            email=settings.seed_admin_email.lower(),
+            password_hash=hasher.hash(settings.seed_admin_password),
+            role="admin",
+        )
+        session.add(admin)
+
+    attendee = session.scalar(select(User).where(User.email == settings.seed_user_email.lower()))
+    if attendee is None:
+        attendee = User(
+            name=settings.seed_user_name,
+            email=settings.seed_user_email.lower(),
+            password_hash=hasher.hash(settings.seed_user_password),
+            role="user",
+        )
+        session.add(attendee)
+
+    session.commit()
+    session.refresh(attendee)
+
+    event_count = session.scalar(select(func.count()).select_from(Event)) or 0
+    if event_count > 0:
+        return
+
+    demo_events = [
+        Event(
+            event_code="SC-CONF-201",
+            name="Incubyte Software Craftsmanship & AI Conclave",
+            venue="EON IT Park Auditorium, Pune",
+            category="conference",
+            description=(
+                "Deep-dive sessions on TDD, Extreme Programming, Clean Architecture, "
+                "and pragmatic AI-assisted engineering workflows."
+            ),
+            date_time=_offset_dt(days=3, hour=10),
+            ticket_price=999.0,
+            seats_available=12,
+            total_seats=100,
+        ),
+        Event(
+            event_code="SC-CON-104",
+            name="Arijit & Symphony Unplugged Live",
+            venue="NSCI Dome, Worli, Mumbai",
+            category="concert",
+            description=(
+                "An intimate orchestral evening featuring contemporary acoustic "
+                "arrangements and live visual projections."
+            ),
+            date_time=_offset_dt(days=5, hour=19),
+            ticket_price=1499.0,
+            seats_available=42,
+            total_seats=150,
+        ),
+        Event(
+            event_code="SC-WRK-305",
+            name="Production FastAPI, Docker & PyTorch Bootcamp",
+            venue="T-Hub Phase 2, Hyderabad",
+            category="workshop",
+            description=(
+                "Hands-on full-day engineering lab covering containerized ML "
+                "APIs, PostgreSQL concurrency, and automated CI testing."
+            ),
+            date_time=_offset_dt(days=7, hour=9),
+            ticket_price=1250.0,
+            seats_available=0,
+            total_seats=60,
+        ),
+        Event(
+            event_code="SC-SPT-402",
+            name="Deccan Midnight Half Marathon",
+            venue="Balewadi Sports Complex, Pune",
+            category="sports",
+            description=(
+                "Timed 21K, 10K, and 5K floodlit city endurance run with "
+                "hydration zones and finisher medals."
+            ),
+            date_time=_offset_dt(days=11, hour=21),
+            ticket_price=799.0,
+            seats_available=95,
+            total_seats=120,
+        ),
+        Event(
+            event_code="SC-THT-508",
+            name="The Pragmatic Guild: Modern Stage Play",
+            venue="Prithvi Theatre, Juhu, Mumbai",
+            category="theatre",
+            description=(
+                "An acclaimed contemporary ensemble drama exploring ambition, "
+                "craftsmanship, and human connection."
+            ),
+            date_time=_offset_dt(days=14, hour=19),
+            ticket_price=650.0,
+            seats_available=28,
+            total_seats=80,
+        ),
+        Event(
+            event_code="SC-CON-109",
+            name="IndiElectronica Sunset Arena",
+            venue="Jayamahal Palace Grounds, Bangalore",
+            category="concert",
+            description=(
+                "Open-air twilight music festival featuring indie synth bands "
+                "and spatial sound design."
+            ),
+            date_time=_offset_dt(days=18, hour=17),
+            ticket_price=2499.0,
+            seats_available=110,
+            total_seats=200,
+        ),
+        Event(
+            event_code="SC-CONF-215",
+            name="Applied NLP & Open-Source GenAI Summit",
+            venue="IIM Campus Convention Hall, Ahmedabad",
+            category="conference",
+            description=(
+                "Talks on retrieval pipelines, quantized local models, and "
+                "evaluation harnesses with live demos."
+            ),
+            date_time=_offset_dt(days=22, hour=10),
+            ticket_price=1350.0,
+            seats_available=54,
+            total_seats=120,
+        ),
+        Event(
+            event_code="SC-WRK-319",
+            name="Open-Source Craft & Community Hack Night",
+            venue="91springboard, Mumbai",
+            category="workshop",
+            description="Free community pairing night focused on clean code katas and React.",
+            date_time=_offset_dt(days=9, hour=18),
+            ticket_price=0.0,
+            seats_available=22,
+            total_seats=40,
+        ),
+        Event(
+            event_code="SC-PAST-001",
+            name="Winter Data Analytics Retrospective (Ended)",
+            venue="Science City Hall, Ahmedabad",
+            category="conference",
+            description="Past community meetup archived for analytics history.",
+            date_time=_offset_dt(days=-3, hour=11),
+            ticket_price=500.0,
+            seats_available=15,
+            total_seats=50,
+        ),
+    ]
+
+    session.add_all(demo_events)
+    session.commit()
+    for ev in demo_events:
+        session.refresh(ev)
+
+    booking_count = session.scalar(select(func.count()).select_from(Booking)) or 0
+    if booking_count == 0:
+        sample_bookings = [
+            Booking(
+                booking_reference="SC-SEED1001",
+                user_id=attendee.id,
+                event_id=demo_events[0].id,
+                tickets=2,
+                unit_price=demo_events[0].ticket_price,
+                total_price=round(demo_events[0].ticket_price * 2, 2),
+                status="confirmed",
+                booked_at=_offset_dt(days=-1, hour=12),
+            ),
+            Booking(
+                booking_reference="SC-SEED1002",
+                user_id=attendee.id,
+                event_id=demo_events[1].id,
+                tickets=1,
+                unit_price=demo_events[1].ticket_price,
+                total_price=demo_events[1].ticket_price,
+                status="confirmed",
+                booked_at=_offset_dt(days=-1, hour=14),
+            ),
+        ]
+        session.add_all(sample_bookings)
+        session.commit()
