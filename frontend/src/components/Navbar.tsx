@@ -52,7 +52,7 @@ export function Navbar({
     <header className="no-print fixed inset-x-0 top-0 z-30 bg-[#101012]/70 text-white backdrop-blur-xl backdrop-saturate-150">
       <nav
         aria-label="Main"
-        className="mx-auto flex max-w-[1200px] items-center gap-3.5 px-4 py-1.5"
+        className="mx-auto flex max-w-[1200px] items-center gap-2 px-4 py-1.5 sm:gap-3.5"
       >
         <button
           type="button"
@@ -110,7 +110,7 @@ export function Navbar({
           type="button"
           onClick={() => handleNavTab("bookings")}
           aria-current={activeTab === "bookings" ? "page" : undefined}
-          className={linkStyle("bookings")}
+          className={`max-sm:hidden ${linkStyle("bookings")}`}
         >
           My Bookings
         </button>

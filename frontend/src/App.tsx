@@ -241,7 +241,7 @@ export default function App() {
         className={
           activeTab === "events"
             ? "w-full"
-            : "min-h-screen bg-[#000000] px-4 pb-16 pt-20 text-white sm:px-6 lg:px-8"
+            : "min-h-screen bg-[#000000] px-4 pb-24 pt-20 text-white sm:px-6 lg:px-8"
         }
       >
         <div className={activeTab === "events" ? "w-full" : "mx-auto max-w-7xl"}>
