@@ -144,6 +144,12 @@ export default function App() {
         user={user}
         activeTab={activeTab}
         onSelectTab={setActiveTab}
+        onBookNow={() => {
+          setActiveTab("events");
+          window.setTimeout(() => {
+            document.getElementById("all")?.scrollIntoView();
+          }, 50);
+        }}
         onLogout={handleLogout}
       />
 
@@ -154,7 +160,7 @@ export default function App() {
         </div>
       )}
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-7xl px-4 pb-8 pt-20 sm:px-6 lg:px-8">
         {activeTab === "events" && (
           <EventsDashboard
             events={events}
