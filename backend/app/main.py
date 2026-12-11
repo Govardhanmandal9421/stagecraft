@@ -1,12 +1,38 @@
-"""FastAPI application factory and core health endpoint."""
+"""FastAPI application factory, exception mapping, and router registration."""
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
+from app.api.routers import auth
 from app.core.config import Settings, get_settings
 from app.core.database import Base, create_db_engine
+from app.core.exceptions import (
+    BusinessRuleError,
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    UnauthorizedError,
+)
+from app.domain import models  # noqa: F401 - ensure ORM metadata registers tables
+
+
+def _register_exception_handlers(application: FastAPI) -> None:
+    """Translate domain exceptions into consistent HTTP status responses."""
+    mapping = [
+        (ConflictError, status.HTTP_409_CONFLICT),
+        (UnauthorizedError, status.HTTP_401_UNAUTHORIZED),
+        (ForbiddenError, status.HTTP_403_FORBIDDEN),
+        (NotFoundError, status.HTTP_404_NOT_FOUND),
+        (BusinessRuleError, status.HTTP_400_BAD_REQUEST),
+    ]
+    for exc_type, status_code in mapping:
+
+        @application.exception_handler(exc_type)
+        async def _handler(_request: Request, exc: Exception, code: int = status_code):
+            return JSONResponse(status_code=code, content={"detail": str(exc)})
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -33,6 +59,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    _register_exception_handlers(application)
+    application.include_router(auth.router)
 
     @application.get("/api/health", tags=["Health"])
     def health_check() -> dict[str, str]:
