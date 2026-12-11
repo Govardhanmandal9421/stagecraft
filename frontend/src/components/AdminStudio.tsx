@@ -243,7 +243,7 @@ export function AdminStudio({
             </div>
 
             <div className="grid gap-6 lg:grid-cols-2">
-              <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
+              <div className="min-w-0 rounded-2xl border border-white/10 bg-black/30 p-5">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-stage-muted">
                   Revenue by Category
                 </h3>
@@ -271,7 +271,7 @@ export function AdminStudio({
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
+              <div className="min-w-0 rounded-2xl border border-white/10 bg-black/30 p-5">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-stage-muted">
                   Sell-Out Velocity Alerts
                 </h3>
@@ -279,12 +279,12 @@ export function AdminStudio({
                   {analytics.demand_insights.slice(0, 4).map((insight) => (
                     <div
                       key={insight.event_id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3"
                     >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span
-                            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold ${
                               insight.sell_out_risk === "HIGH"
                                 ? "bg-rose-500/20 text-rose-300"
                                 : insight.sell_out_risk === "MEDIUM"
@@ -297,7 +297,9 @@ export function AdminStudio({
                             )}
                             {insight.sell_out_risk} RISK
                           </span>
-                          <p className="truncate text-xs font-bold text-white">{insight.name}</p>
+                          <p className="min-w-0 truncate text-xs font-bold text-white">
+                            {insight.name}
+                          </p>
                         </div>
                         <p className="mt-1 text-[11px] text-stage-muted">{insight.insight_note}</p>
                       </div>
@@ -333,7 +335,7 @@ export function AdminStudio({
                   {rankedOrganizers.slice(0, 6).map((org) => (
                     <div
                       key={org.id}
-                      className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-xs"
+                      className="min-w-0 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-xs"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <p className="font-semibold text-white">{org.name}</p>
