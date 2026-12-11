@@ -1,0 +1,26 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+    background-color: #faf9f5;
+    color: #0f172a;
+  }
+}
+
+.ticket-perforation {
+  background-image: radial-gradient(circle at 0 50%, #faf9f5 8px, transparent 9px),
+    radial-gradient(circle at 100% 50%, #faf9f5 8px, transparent 9px);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
