@@ -132,6 +132,25 @@ function mockFetchForUser(role: "user" | "admin") {
         headers: { "Content-Type": "application/json" },
       });
     }
+    if (url.includes("/api/events/smart-search")) {
+      return new Response(
+        JSON.stringify({
+          raw_query: "Concerts in Mumbai under 1500",
+          interpreted_filters: {
+            category: "concert",
+            venue: "Mumbai",
+            min_price: null,
+            max_price: 1500,
+            start_date: null,
+            end_date: null,
+            keywords: null,
+          },
+          signals: ["venue:Mumbai", "category:concert", "max_price<=1500"],
+          results: [mockEvents[1]],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
     if (url.includes("/api/events/recommendations")) {
       return new Response(
         JSON.stringify([
@@ -280,6 +299,40 @@ describe("StageCraft Frontend Application", () => {
     await waitFor(() => {
       expect(screen.getByText(/demand & revenue intelligence/i)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /\+ create event/i })).toBeInTheDocument();
+    });
+  });
+
+  it("interprets NLP smart search prompt chips and renders digital QR e-ticket after booking", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", mockFetchForUser("user"));
+    localStorage.setItem("stagecraft_token", "fake-jwt-token");
+
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getAllByText("Incubyte Craft Summit").length).toBeGreaterThanOrEqual(1);
+    });
+
+    // Click NLP prompt chip and verify interpreted signal pills render
+    await user.click(screen.getByRole("button", { name: /concerts in mumbai under 1500/i }));
+    await waitFor(() => {
+      expect(screen.getByText("NLP Interpreted:")).toBeInTheDocument();
+      expect(screen.getByText("category:concert")).toBeInTheDocument();
+    });
+
+    // Reset catalog and test booking quantity total calculation + E-Ticket Pass modal
+    await user.click(screen.getAllByRole("button", { name: /reset/i })[0]);
+    const bookBtns = await screen.findAllByRole("button", { name: /^book tickets$/i });
+    await user.click(bookBtns[0]);
+
+    await user.click(screen.getByRole("button", { name: /increase tickets/i }));
+    expect(screen.getByText("₹2,000")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /confirm booking/i }));
+    await waitFor(() => {
+      expect(
+        screen.getByRole("dialog", { name: /digital e-ticket pass/i })
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText("Verification QR for SC-LIVE1010")).toBeInTheDocument();
     });
   });
 });
