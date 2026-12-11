@@ -7,7 +7,15 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.security import BcryptPasswordHasher
-from app.domain.models import Booking, Event, User
+from app.domain.models import (
+    Booking,
+    Event,
+    Organizer,
+    OrganizerEvent,
+    OrganizerPost,
+    OrganizerSubscription,
+    User,
+)
 
 
 def _offset_dt(days: int, hour: int = 18) -> datetime:
@@ -46,6 +54,7 @@ def seed_demo_data(session: Session, settings: Settings) -> None:
 
     event_count = session.scalar(select(func.count()).select_from(Event)) or 0
     if event_count > 0:
+        _seed_organizers_and_links(session, attendee)
         return
 
     demo_events = [
@@ -202,3 +211,124 @@ def seed_demo_data(session: Session, settings: Settings) -> None:
         ]
         session.add_all(sample_bookings)
         session.commit()
+
+    _seed_organizers_and_links(session, attendee)
+
+
+def _seed_organizers_and_links(session: Session, attendee: User) -> None:
+    """Idempotently seed committees, event firms, hosted links, and subscriber feed."""
+    org_count = session.scalar(select(func.count()).select_from(Organizer)) or 0
+    if org_count > 0:
+        return
+
+    organizers = [
+        Organizer(
+            slug="pune-craft-tech-guild",
+            name="Pune Craft & Tech Guild",
+            kind="committee",
+            city="Pune",
+            tagline="Software craftsmanship, TDD conferences, and practitioner meetups.",
+            specialty_category="conference",
+            is_verified=True,
+        ),
+        Organizer(
+            slug="bombay-stage-committee",
+            name="Bombay Stage & Cultural Committee",
+            kind="committee",
+            city="Mumbai",
+            tagline="Acoustic symphony showcases, stage theatre, and cultural programming.",
+            specialty_category="theatre",
+            is_verified=True,
+        ),
+        Organizer(
+            slug="opensource-community-collective",
+            name="Open-Source Community Collective",
+            kind="committee",
+            city="Mumbai",
+            tagline="Community hack nights, GenAI summits, and zero-barrier builder events.",
+            specialty_category="workshop",
+            is_verified=True,
+        ),
+        Organizer(
+            slug="horizon-live-firm",
+            name="Horizon Live Production Firm",
+            kind="firm",
+            city="Bangalore",
+            tagline="Large-scale concert arena sound, visuals, and high-occupancy tours.",
+            specialty_category="concert",
+            is_verified=True,
+        ),
+        Organizer(
+            slug="deccan-endurance-firm",
+            name="Deccan Endurance & Sports Firm",
+            kind="firm",
+            city="Pune",
+            tagline="City night marathons, certified timing, and urban athletic productions.",
+            specialty_category="sports",
+            is_verified=True,
+        ),
+        Organizer(
+            slug="apex-foundry-firm",
+            name="Apex Foundry Events LLP",
+            kind="firm",
+            city="Hyderabad",
+            tagline="Intensive enterprise engineering bootcamps and flagship technical labs.",
+            specialty_category="workshop",
+            is_verified=True,
+        ),
+    ]
+    session.add_all(organizers)
+    session.commit()
+    for org in organizers:
+        session.refresh(org)
+
+    by_slug = {o.slug: o for o in organizers}
+    events_by_code = {
+        ev.event_code: ev for ev in session.scalars(select(Event)).all()
+    }
+
+    assignments = [
+        ("SC-CONF-201", "pune-craft-tech-guild", "new_event"),
+        ("SC-PAST-001", "pune-craft-tech-guild", "announcement"),
+        ("SC-CON-104", "bombay-stage-committee", "new_event"),
+        ("SC-THT-508", "bombay-stage-committee", "new_event"),
+        ("SC-WRK-319", "opensource-community-collective", "new_event"),
+        ("SC-CONF-215", "opensource-community-collective", "new_event"),
+        ("SC-CON-109", "horizon-live-firm", "new_event"),
+        ("SC-SPT-402", "deccan-endurance-firm", "new_event"),
+        ("SC-WRK-305", "apex-foundry-firm", "new_event"),
+    ]
+
+    for event_code, slug, post_type in assignments:
+        ev = events_by_code.get(event_code)
+        org = by_slug.get(slug)
+        if ev is None or org is None:
+            continue
+        session.add(OrganizerEvent(organizer_id=org.id, event_id=ev.id))
+        price_text = "Free entry" if ev.ticket_price == 0 else f"INR {int(ev.ticket_price)}"
+        session.add(
+            OrganizerPost(
+                organizer_id=org.id,
+                event_id=ev.id,
+                post_type=post_type,
+                title=f"Upcoming Showcase: {ev.name}",
+                message=(
+                    f"{org.name} scheduled {ev.name} at {ev.venue} "
+                    f"({ev.seats_available} seats remaining • {price_text})."
+                ),
+            )
+        )
+
+    session.add_all(
+        [
+            OrganizerSubscription(
+                user_id=attendee.id,
+                organizer_id=by_slug["pune-craft-tech-guild"].id,
+            ),
+            OrganizerSubscription(
+                user_id=attendee.id,
+                organizer_id=by_slug["horizon-live-firm"].id,
+            ),
+        ]
+    )
+    session.commit()

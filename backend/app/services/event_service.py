@@ -81,7 +81,9 @@ class EventService:
         if event is None:
             raise NotFoundError(f"Event with id {event_id} was not found.")
 
-        updates = payload.model_dump(exclude_unset=True, exclude_none=True)
+        updates = payload.model_dump(
+            exclude_unset=True, exclude_none=True, exclude={"organizer_id"}
+        )
         if "event_code" in updates:
             collision = self._event_repo.get_by_code(updates["event_code"])
             if collision is not None and collision.id != event.id:

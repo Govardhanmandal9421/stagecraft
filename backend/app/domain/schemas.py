@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
@@ -82,6 +82,7 @@ class EventCreateRequest(BaseModel):
     ticket_price: float = Field(ge=0)
     seats_available: Any
     description: str = Field(default="", max_length=2000)
+    organizer_id: int | None = None
 
     @field_validator("event_code", "name", "venue")
     @classmethod
@@ -121,6 +122,7 @@ class EventUpdateRequest(BaseModel):
     ticket_price: float | None = Field(default=None, ge=0)
     seats_available: Any = None
     description: str | None = Field(default=None, max_length=2000)
+    organizer_id: int | None = None
 
     @field_validator("event_code", "name", "venue")
     @classmethod
@@ -309,3 +311,81 @@ class AnalyticsSummaryResponse(BaseModel):
     total_revenue: float
     category_breakdown: list[CategoryAnalyticsItem]
     demand_insights: list[DemandInsightItem]
+
+
+class OrganizerCreateRequest(BaseModel):
+    """Payload for registering an event organising committee or partner firm (Admin only)."""
+
+    slug: str = Field(min_length=2, max_length=100)
+    name: str = Field(min_length=2, max_length=160)
+    kind: Literal["committee", "firm"]
+    city: str = Field(min_length=2, max_length=120)
+    tagline: str = Field(default="", max_length=255)
+    specialty_category: str = Field(default="conference", min_length=2, max_length=80)
+
+    @field_validator("slug")
+    @classmethod
+    def normalize_slug(cls, value: str) -> str:
+        return value.strip().lower()
+
+    @field_validator("name", "city")
+    @classmethod
+    def strip_required_text(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Field must contain at least 2 characters.")
+        return cleaned
+
+
+class OrganizerPublic(BaseModel):
+    """Public organiser / committee / partner firm profile with live performance metrics."""
+
+    id: int
+    slug: str
+    name: str
+    kind: str
+    city: str
+    tagline: str
+    specialty_category: str
+    is_verified: bool
+    total_events: int
+    upcoming_events: int
+    tickets_sold: int
+    total_capacity: int
+    success_rate_pct: float
+    subscriber_count: int
+    is_subscribed: bool
+    trending_score: float
+    hosted_event_ids: list[int]
+
+
+class SubscriptionStatusResponse(BaseModel):
+    """Result after subscribing or unsubscribing to an organiser."""
+
+    organizer_id: int
+    subscribed: bool
+    subscriber_count: int
+
+
+class OrganizerPostCreateRequest(BaseModel):
+    """Admin announcement or update post targeted at an organiser's subscribers."""
+
+    title: str = Field(min_length=2, max_length=200)
+    message: str = Field(min_length=2, max_length=2000)
+    event_id: int | None = None
+    post_type: Literal["new_event", "event_update", "announcement"] = "announcement"
+
+
+class OrganizerPostPublic(BaseModel):
+    """Update notification item delivered to subscribed clients."""
+
+    id: int
+    organizer_id: int
+    organizer_name: str
+    organizer_kind: str
+    event_id: int | None
+    event_name: str | None
+    post_type: str
+    title: str
+    message: str
+    created_at: datetime

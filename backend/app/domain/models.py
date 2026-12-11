@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -91,3 +91,80 @@ class Booking(Base):
 
     user: Mapped[User] = relationship()
     event: Mapped[Event] = relationship(back_populates="bookings")
+
+
+class Organizer(Base):
+    """Event organising committee or partner production firm."""
+
+    __tablename__ = "organizers"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    slug: Mapped[str] = mapped_column(String(100), unique=True, index=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    kind: Mapped[str] = mapped_column(String(24), index=True, nullable=False)
+    city: Mapped[str] = mapped_column(String(120), nullable=False)
+    tagline: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    specialty_category: Mapped[str] = mapped_column(
+        String(80), nullable=False, default="conference"
+    )
+    is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class OrganizerEvent(Base):
+    """Association mapping each event to its organising committee or firm."""
+
+    __tablename__ = "organizer_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    organizer_id: Mapped[int] = mapped_column(
+        ForeignKey("organizers.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    event_id: Mapped[int] = mapped_column(
+        ForeignKey("events.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    assigned_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class OrganizerSubscription(Base):
+    """Client subscription linking an attendee to an organiser for live updates."""
+
+    __tablename__ = "organizer_subscriptions"
+    __table_args__ = (
+        UniqueConstraint("user_id", "organizer_id", name="uq_user_organizer_subscription"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    organizer_id: Mapped[int] = mapped_column(
+        ForeignKey("organizers.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class OrganizerPost(Base):
+    """Notification post pushed to subscribers when an organiser publishes or updates events."""
+
+    __tablename__ = "organizer_posts"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    organizer_id: Mapped[int] = mapped_column(
+        ForeignKey("organizers.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    event_id: Mapped[int | None] = mapped_column(
+        ForeignKey("events.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    post_type: Mapped[str] = mapped_column(String(32), nullable=False, default="new_event")
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
