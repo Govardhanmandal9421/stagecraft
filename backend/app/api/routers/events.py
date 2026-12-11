@@ -8,6 +8,8 @@ from app.api.dependencies import (
     get_booking_service,
     get_current_user,
     get_event_service,
+    get_nlp_search_service,
+    get_recommendation_service,
     require_admin,
 )
 from app.domain.models import User
@@ -19,9 +21,13 @@ from app.domain.schemas import (
     EventPublic,
     EventSearchCriteria,
     EventUpdateRequest,
+    RecommendedEvent,
+    SmartSearchResponse,
 )
 from app.services.booking_service import BookingService
 from app.services.event_service import EventService
+from app.services.nlp_search_service import NLPSearchService
+from app.services.recommendation_service import RecommendationService
 
 router = APIRouter(prefix="/api/events", tags=["Events"])
 
@@ -63,6 +69,30 @@ def search_events(
         include_past=include_past,
     )
     return event_service.search_events(criteria)
+
+
+@router.get("/smart-search", response_model=SmartSearchResponse, status_code=status.HTTP_200_OK)
+def smart_search_events(
+    q: str = Query(..., min_length=1, max_length=250),
+    _current_user: User = Depends(get_current_user),
+    nlp_service: NLPSearchService = Depends(get_nlp_search_service),
+) -> SmartSearchResponse:
+    """Parse natural-language event queries into structured filters and return matches."""
+    return nlp_service.smart_search(q)
+
+
+@router.get(
+    "/recommendations",
+    response_model=list[RecommendedEvent],
+    status_code=status.HTTP_200_OK,
+)
+def get_recommended_events(
+    limit: int = Query(default=4, ge=1, le=12),
+    current_user: User = Depends(get_current_user),
+    rec_service: RecommendationService = Depends(get_recommendation_service),
+) -> list[RecommendedEvent]:
+    """Recommend upcoming events tailored to the user's booking affinity."""
+    return rec_service.recommend_for_user(user_id=current_user.id, limit=limit)
 
 
 @router.get("/{event_id}", response_model=EventPublic, status_code=status.HTTP_200_OK)

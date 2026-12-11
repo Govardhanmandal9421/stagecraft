@@ -12,9 +12,12 @@ from app.domain.models import User
 from app.repositories.booking_repo import SQLAlchemyBookingRepository
 from app.repositories.event_repo import SQLAlchemyEventRepository
 from app.repositories.user_repo import SQLAlchemyUserRepository
+from app.services.analytics_service import AnalyticsService
 from app.services.auth_service import AuthService
 from app.services.booking_service import BookingService
 from app.services.event_service import EventService
+from app.services.nlp_search_service import NLPSearchService
+from app.services.recommendation_service import RecommendationService
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -48,6 +51,24 @@ def get_event_service(db: Session = Depends(get_db)) -> EventService:
 def get_booking_service(db: Session = Depends(get_db)) -> BookingService:
     """Construct BookingService with atomic SQLAlchemy BookingRepository."""
     return BookingService(booking_repo=SQLAlchemyBookingRepository(db))
+
+
+def get_nlp_search_service(db: Session = Depends(get_db)) -> NLPSearchService:
+    """Construct NLPSearchService backed by EventService."""
+    return NLPSearchService(event_service=EventService(SQLAlchemyEventRepository(db)))
+
+
+def get_recommendation_service(db: Session = Depends(get_db)) -> RecommendationService:
+    """Construct RecommendationService backed by Event and Booking repositories."""
+    return RecommendationService(
+        event_repo=SQLAlchemyEventRepository(db),
+        booking_repo=SQLAlchemyBookingRepository(db),
+    )
+
+
+def get_analytics_service(db: Session = Depends(get_db)) -> AnalyticsService:
+    """Construct AnalyticsService for admin demand intelligence."""
+    return AnalyticsService(session=db)
 
 
 def get_current_user(

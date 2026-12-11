@@ -239,3 +239,73 @@ class BookingPublic(BaseModel):
     cancelled_at: datetime | None
     can_cancel: bool
     event: BookingEventSummary
+
+
+class InterpretedFilters(BaseModel):
+    """Structured filters parsed from a natural-language search query."""
+
+    category: str | None = None
+    venue: str | None = None
+    min_price: float | None = None
+    max_price: float | None = None
+    start_date: datetime | None = None
+    end_date: datetime | None = None
+    keywords: str | None = None
+
+
+class SmartSearchResponse(BaseModel):
+    """Natural-language event search payload with transparency signals."""
+
+    raw_query: str
+    interpreted_filters: InterpretedFilters
+    signals: list[str]
+    results: list[EventPublic]
+
+
+class RecommendedEvent(BaseModel):
+    """Personalized event recommendation with explainable score and reason."""
+
+    event: EventPublic
+    score: float
+    reason: str
+
+
+class CategoryAnalyticsItem(BaseModel):
+    """Revenue and utilization summary grouped by event category."""
+
+    category: str
+    events_count: int
+    tickets_sold: int
+    revenue: float
+    avg_occupancy_pct: float
+
+
+class DemandInsightItem(BaseModel):
+    """Sell-out risk & seat replenishment recommendation for an upcoming event."""
+
+    event_id: int
+    event_code: str
+    name: str
+    category: str
+    date_time: datetime
+    seats_available: int
+    total_seats: int
+    occupancy_pct: float
+    days_until_event: float
+    sell_out_risk: str
+    recommended_extra_seats: int
+    insight_note: str
+
+
+class AnalyticsSummaryResponse(BaseModel):
+    """Admin-only revenue, booking conversion, and demand intelligence report."""
+
+    total_events: int
+    upcoming_events: int
+    total_confirmed_bookings: int
+    total_cancelled_bookings: int
+    cancellation_rate_pct: float
+    total_tickets_sold: int
+    total_revenue: float
+    category_breakdown: list[CategoryAnalyticsItem]
+    demand_insights: list[DemandInsightItem]
