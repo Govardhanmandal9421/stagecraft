@@ -83,6 +83,10 @@ class EventCreateRequest(BaseModel):
     seats_available: Any
     description: str = Field(default="", max_length=2000)
     organizer_id: int | None = None
+    is_annual: bool | None = None
+    edition_number: int | None = Field(default=None, ge=1, le=200)
+    series_slug: str | None = Field(default=None, max_length=100)
+    past_avg_attendance_pct: float | None = Field(default=None, ge=0.0, le=100.0)
 
     @field_validator("event_code", "name", "venue")
     @classmethod
@@ -123,6 +127,10 @@ class EventUpdateRequest(BaseModel):
     seats_available: Any = None
     description: str | None = Field(default=None, max_length=2000)
     organizer_id: int | None = None
+    is_annual: bool | None = None
+    edition_number: int | None = Field(default=None, ge=1, le=200)
+    series_slug: str | None = Field(default=None, max_length=100)
+    past_avg_attendance_pct: float | None = Field(default=None, ge=0.0, le=100.0)
 
     @field_validator("event_code", "name", "venue")
     @classmethod
@@ -173,6 +181,13 @@ class EventPublic(BaseModel):
     total_seats: int
     created_at: datetime
     updated_at: datetime
+    is_annual: bool = False
+    edition_number: int | None = None
+    series_slug: str | None = None
+    past_avg_attendance_pct: float | None = None
+    organizer_name: str | None = None
+    organizer_kind: str | None = None
+    committee_partner_firms: list[str] = Field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -188,6 +203,7 @@ class EventSearchCriteria:
     max_price: float | None = None
     query: str | None = None
     include_past: bool = False
+    annual_only: bool = False
 
 
 class BookTicketsRequest(BaseModel):
@@ -349,6 +365,18 @@ class DemandInsightItem(BaseModel):
     insight_note: str
 
 
+class CommitteePerformanceItem(BaseModel):
+    """Aggregate demand and annual flagship fill-rate summary for an organising body."""
+
+    organizer_id: int
+    name: str
+    kind: str
+    confirmed_revenue: float
+    annual_events_count: int
+    fill_rate_pct: float
+    partner_firms_count: int = 0
+
+
 class AnalyticsSummaryResponse(BaseModel):
     """Admin-only revenue, booking conversion, and demand intelligence report."""
 
@@ -361,6 +389,18 @@ class AnalyticsSummaryResponse(BaseModel):
     total_revenue: float
     category_breakdown: list[CategoryAnalyticsItem]
     demand_insights: list[DemandInsightItem]
+    committee_performance: list[CommitteePerformanceItem] = Field(default_factory=list)
+
+
+class CommitteeMemberSummary(BaseModel):
+    """Partner production firm participating in a joint organising committee."""
+
+    id: int
+    slug: str
+    name: str
+    city: str
+    role_in_alliance: str
+    is_verified: bool = True
 
 
 class OrganizerCreateRequest(BaseModel):
@@ -372,6 +412,7 @@ class OrganizerCreateRequest(BaseModel):
     city: str = Field(min_length=2, max_length=120)
     tagline: str = Field(default="", max_length=255)
     specialty_category: str = Field(default="conference", min_length=2, max_length=80)
+    partner_firm_ids: list[int] = Field(default_factory=list)
 
     @field_validator("slug")
     @classmethod
@@ -407,6 +448,9 @@ class OrganizerPublic(BaseModel):
     is_subscribed: bool
     trending_score: float
     hosted_event_ids: list[int]
+    partner_firms: list[CommitteeMemberSummary] = Field(default_factory=list)
+    affiliated_committees: list[str] = Field(default_factory=list)
+    annual_flagship_count: int = 0
 
 
 class SubscriptionStatusResponse(BaseModel):

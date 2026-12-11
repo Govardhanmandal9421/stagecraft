@@ -32,6 +32,10 @@ const DEFAULT_FORM: EventPayload = {
   ticket_price: 999,
   seats_available: 50,
   organizer_id: null,
+  is_annual: false,
+  edition_number: null,
+  series_slug: null,
+  past_avg_attendance_pct: null,
 };
 
 function toDatetimeLocalValue(iso: string): string {
@@ -95,6 +99,10 @@ export function AdminStudio({
       ticket_price: ev.ticket_price,
       seats_available: ev.seats_available,
       organizer_id: hostingOrg?.id ?? null,
+      is_annual: ev.is_annual ?? false,
+      edition_number: ev.edition_number ?? null,
+      series_slug: ev.series_slug ?? null,
+      past_avg_attendance_pct: ev.past_avg_attendance_pct ?? null,
     });
     setFormError(null);
     setShowEventModal(true);
@@ -331,30 +339,58 @@ export function AdminStudio({
             </div>
 
             {/* Committee & Production Firm Performance Leaderboard */}
-            {rankedOrganizers.length > 0 && (
+            {((analytics.committee_performance && analytics.committee_performance.length > 0) ||
+              rankedOrganizers.length > 0) && (
               <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
                 <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stage-muted">
                   <Award className="h-4 w-4 text-accent" aria-hidden="true" />
                   Organizing Committees &amp; Partner Firms Performance
                 </h3>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {rankedOrganizers.slice(0, 6).map((org) => (
-                    <div
-                      key={org.id}
-                      className="min-w-0 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-xs"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="font-semibold text-white">{org.name}</p>
-                        <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] capitalize text-stage-muted">
-                          {org.kind}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-stage-muted">
-                        <strong className="text-emerald-300">{org.success_rate_pct}%</strong> fill •{" "}
-                        {org.tickets_sold} sold • {org.subscriber_count} sub(s)
-                      </p>
-                    </div>
-                  ))}
+                  {analytics.committee_performance && analytics.committee_performance.length > 0
+                    ? analytics.committee_performance.slice(0, 6).map((item) => (
+                        <div
+                          key={item.organizer_id}
+                          className="min-w-0 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="truncate font-semibold text-white">{item.name}</p>
+                            <span className="shrink-0 rounded bg-white/10 px-2 py-0.5 text-[10px] capitalize text-stage-muted">
+                              {item.kind}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 text-stage-muted tabular-nums">
+                            <strong className="text-accent">
+                              {formatCurrency(item.confirmed_revenue)}
+                            </strong>{" "}
+                            rev • <strong className="text-emerald-300">{item.fill_rate_pct}%</strong>{" "}
+                            fill
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-stage-muted">
+                            {item.annual_events_count} annual flagship(s)
+                            {item.partner_firms_count > 0
+                              ? ` • ${item.partner_firms_count} partner firm(s)`
+                              : ""}
+                          </p>
+                        </div>
+                      ))
+                    : rankedOrganizers.slice(0, 6).map((org) => (
+                        <div
+                          key={org.id}
+                          className="min-w-0 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="truncate font-semibold text-white">{org.name}</p>
+                            <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] capitalize text-stage-muted">
+                              {org.kind}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-stage-muted">
+                            <strong className="text-emerald-300">{org.success_rate_pct}%</strong> fill •{" "}
+                            {org.tickets_sold} sold • {org.subscriber_count} sub(s)
+                          </p>
+                        </div>
+                      ))}
                 </div>
               </div>
             )}
@@ -656,6 +692,39 @@ export function AdminStudio({
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                   className="mt-1 w-full rounded-xl border border-white/20 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-accent"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-white/5 p-3 sm:grid-cols-2">
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-white">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.is_annual)}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        is_annual: e.target.checked,
+                        edition_number: e.target.checked ? form.edition_number || 1 : null,
+                      })
+                    }
+                    className="h-4 w-4 rounded accent-amber-400"
+                  />
+                  Annual Flagship Series
+                </label>
+                {form.is_annual && (
+                  <div>
+                    <label className="text-[11px] font-semibold text-stage-muted">Edition #</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={200}
+                      value={form.edition_number ?? 1}
+                      onChange={(e) =>
+                        setForm({ ...form, edition_number: Number(e.target.value) || 1 })
+                      }
+                      className="mt-1 min-h-[36px] w-full rounded-lg border border-white/20 bg-black/40 px-2.5 text-xs text-white outline-none focus:border-accent"
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="flex gap-3 pt-2">

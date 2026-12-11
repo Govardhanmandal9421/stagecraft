@@ -100,6 +100,25 @@ export function BookModal({ event, initialTickets = 1, onClose, onConfirm }: Boo
                 <MapPin className="h-3.5 w-3.5 text-accent" />
                 {event.venue}
               </p>
+              {event.organizer_name && (
+                <p className="pt-1 text-[11px] text-white/85">
+                  Presented by <span className="font-semibold text-white">{event.organizer_name}</span>
+                  {event.committee_partner_firms && event.committee_partner_firms.length > 0 && (
+                    <span className="text-stage-muted">
+                      {" "}
+                      in joint alliance with {event.committee_partner_firms.join(", ")}
+                    </span>
+                  )}
+                </p>
+              )}
+              {event.is_annual && (
+                <p className="inline-flex rounded-full bg-accent/20 px-2.5 py-0.5 text-[10px] font-bold text-accent">
+                  Annual Flagship{event.edition_number ? ` • Edition #${event.edition_number}` : ""}
+                  {event.past_avg_attendance_pct != null
+                    ? ` • ${event.past_avg_attendance_pct}% Avg Occupancy`
+                    : ""}
+                </p>
+              )}
             </div>
           </div>
 

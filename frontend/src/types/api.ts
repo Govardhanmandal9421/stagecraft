@@ -27,6 +27,13 @@ export interface EventItem {
   total_seats: number;
   created_at: string;
   updated_at: string;
+  is_annual?: boolean;
+  edition_number?: number | null;
+  series_slug?: string | null;
+  past_avg_attendance_pct?: number | null;
+  organizer_name?: string | null;
+  organizer_kind?: string | null;
+  committee_partner_firms?: string[];
 }
 
 export interface EventPayload {
@@ -39,6 +46,10 @@ export interface EventPayload {
   ticket_price: number;
   seats_available: number;
   organizer_id?: number | null;
+  is_annual?: boolean | null;
+  edition_number?: number | null;
+  series_slug?: string | null;
+  past_avg_attendance_pct?: number | null;
 }
 
 export interface BookingEventSummary {
@@ -141,6 +152,16 @@ export interface DemandInsightItem {
   insight_note: string;
 }
 
+export interface CommitteePerformanceItem {
+  organizer_id: number;
+  name: string;
+  kind: string;
+  confirmed_revenue: number;
+  annual_events_count: number;
+  fill_rate_pct: number;
+  partner_firms_count: number;
+}
+
 export interface AnalyticsSummary {
   total_events: number;
   upcoming_events: number;
@@ -151,6 +172,7 @@ export interface AnalyticsSummary {
   total_revenue: number;
   category_breakdown: CategoryAnalyticsItem[];
   demand_insights: DemandInsightItem[];
+  committee_performance?: CommitteePerformanceItem[];
 }
 
 export interface SearchFilterParams {
@@ -161,6 +183,7 @@ export interface SearchFilterParams {
   max_price?: string;
   start_date?: string;
   end_date?: string;
+  annual_only?: boolean;
 }
 
 export interface RecommendationParams {
@@ -172,6 +195,15 @@ export interface RecommendationParams {
 }
 
 export type OrganizerKind = "committee" | "firm";
+
+export interface CommitteeMemberSummary {
+  id: number;
+  slug: string;
+  name: string;
+  city: string;
+  role_in_alliance: string;
+  is_verified: boolean;
+}
 
 export interface OrganizerItem {
   id: number;
@@ -191,6 +223,9 @@ export interface OrganizerItem {
   is_subscribed: boolean;
   trending_score: number;
   hosted_event_ids: number[];
+  partner_firms?: CommitteeMemberSummary[];
+  affiliated_committees?: string[];
+  annual_flagship_count?: number;
 }
 
 export interface SubscriptionStatus {

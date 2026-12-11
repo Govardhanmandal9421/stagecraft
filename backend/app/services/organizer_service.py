@@ -5,9 +5,11 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError
 from app.domain.models import (
+    CommitteeFirmLink,
     Event,
+    EventSeriesMetadata,
     Organizer,
     OrganizerEvent,
     OrganizerPost,
@@ -16,6 +18,7 @@ from app.domain.models import (
     utc_now,
 )
 from app.domain.schemas import (
+    CommitteeMemberSummary,
     OrganizerCreateRequest,
     OrganizerPostCreateRequest,
     OrganizerPostPublic,
@@ -48,8 +51,50 @@ class OrganizerService:
         self._session.add(organizer)
         self._session.commit()
         self._session.refresh(organizer)
+
+        partner_firms: list[CommitteeMemberSummary] = []
+        if payload.partner_firm_ids:
+            if organizer.kind != "committee":
+                raise BusinessRuleError("Only committees can link joint partner firms.")
+            firms = list(
+                self._session.scalars(
+                    select(Organizer).where(
+                        Organizer.id.in_(payload.partner_firm_ids),
+                        Organizer.kind == "firm",
+                    )
+                ).all()
+            )
+            if len(firms) != len(set(payload.partner_firm_ids)):
+                raise BusinessRuleError("One or more partner_firm_ids are invalid.")
+            for firm in firms:
+                self._session.add(
+                    CommitteeFirmLink(
+                        committee_id=organizer.id,
+                        firm_id=firm.id,
+                        role_in_alliance="Joint Production Partner",
+                    )
+                )
+                partner_firms.append(
+                    CommitteeMemberSummary(
+                        id=firm.id,
+                        slug=firm.slug,
+                        name=firm.name,
+                        city=firm.city,
+                        role_in_alliance="Joint Production Partner",
+                        is_verified=firm.is_verified,
+                    )
+                )
+            self._session.commit()
+
         return self._build_organizer_public(
-            organizer, hosted_events=[], sub_count=0, is_sub=False, now=utc_now()
+            organizer,
+            hosted_events=[],
+            sub_count=0,
+            is_sub=False,
+            now=utc_now(),
+            partner_firms=partner_firms,
+            affiliated_committees=[],
+            annual_flagship_count=0,
         )
 
     def get_organizer_or_404(self, organizer_id: int) -> Organizer:
@@ -103,6 +148,43 @@ class OrganizerService:
             ).all()
         )
 
+        # Load committee <-> partner firm alliance graph across all organizers
+        alliance_links = list(self._session.scalars(select(CommitteeFirmLink)).all())
+        all_orgs_by_id = {
+            o.id: o for o in self._session.scalars(select(Organizer)).all()
+        }
+        partners_by_committee: dict[int, list[CommitteeMemberSummary]] = {}
+        committees_by_firm: dict[int, list[str]] = {}
+        for link in alliance_links:
+            comm = all_orgs_by_id.get(link.committee_id)
+            firm = all_orgs_by_id.get(link.firm_id)
+            if comm and firm:
+                partners_by_committee.setdefault(comm.id, []).append(
+                    CommitteeMemberSummary(
+                        id=firm.id,
+                        slug=firm.slug,
+                        name=firm.name,
+                        city=firm.city,
+                        role_in_alliance=link.role_in_alliance,
+                        is_verified=firm.is_verified,
+                    )
+                )
+                committees_by_firm.setdefault(firm.id, []).append(comm.name)
+
+        all_event_ids = [ev.id for ev_list in events_by_org.values() for ev in ev_list]
+        annual_event_ids = (
+            set(
+                self._session.scalars(
+                    select(EventSeriesMetadata.event_id).where(
+                        EventSeriesMetadata.event_id.in_(all_event_ids),
+                        EventSeriesMetadata.is_annual.is_(True),
+                    )
+                ).all()
+            )
+            if all_event_ids
+            else set()
+        )
+
         enriched = [
             self._build_organizer_public(
                 organizer=org,
@@ -110,6 +192,11 @@ class OrganizerService:
                 sub_count=int(sub_counts.get(org.id, 0)),
                 is_sub=org.id in user_sub_ids,
                 now=current_time,
+                partner_firms=partners_by_committee.get(org.id, []),
+                affiliated_committees=committees_by_firm.get(org.id, []),
+                annual_flagship_count=sum(
+                    1 for ev in events_by_org[org.id] if ev.id in annual_event_ids
+                ),
             )
             for org in organizers
         ]
@@ -123,6 +210,9 @@ class OrganizerService:
         sub_count: int,
         is_sub: bool,
         now: datetime,
+        partner_firms: list[CommitteeMemberSummary] | None = None,
+        affiliated_committees: list[str] | None = None,
+        annual_flagship_count: int = 0,
     ) -> OrganizerPublic:
         upcoming_count = sum(1 for ev in hosted_events if ensure_utc(ev.date_time) > now)
         tickets_sold = sum(max(0, ev.total_seats - ev.seats_available) for ev in hosted_events)
@@ -149,6 +239,9 @@ class OrganizerService:
             is_subscribed=is_sub,
             trending_score=trending_score,
             hosted_event_ids=[ev.id for ev in hosted_events],
+            partner_firms=partner_firms or [],
+            affiliated_committees=affiliated_committees or [],
+            annual_flagship_count=annual_flagship_count,
         )
 
     def subscribe(self, user_id: int, organizer_id: int) -> SubscriptionStatusResponse:

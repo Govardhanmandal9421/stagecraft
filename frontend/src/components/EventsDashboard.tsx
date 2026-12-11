@@ -51,6 +51,7 @@ const EMPTY_FILTERS: SearchFilterParams = {
   max_price: "",
   start_date: "",
   end_date: "",
+  annual_only: false,
 };
 
 function validateRangeFilters(f: SearchFilterParams): string | null {
@@ -79,7 +80,17 @@ function getActiveFilterChips(f: SearchFilterParams): ActiveFilterChip[] {
   if (f.max_price?.trim()) chips.push({ key: "max_price", label: `Max ₹${f.max_price.trim()}` });
   if (f.start_date) chips.push({ key: "start_date", label: `From ${f.start_date}` });
   if (f.end_date) chips.push({ key: "end_date", label: `Until ${f.end_date}` });
+  if (f.annual_only) chips.push({ key: "annual_only", label: "Yearly Classics Only" });
   return chips;
+}
+
+function formatOrdinalEdition(edition: number | null | undefined): string {
+  if (!edition) return "Annual";
+  const mod100 = edition % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${edition}th Edition`;
+  const last = edition % 10;
+  const suffix = last === 1 ? "st" : last === 2 ? "nd" : last === 3 ? "rd" : "th";
+  return `${edition}${suffix} Edition`;
 }
 
 export function EventsDashboard({
@@ -160,7 +171,7 @@ export function EventsDashboard({
   function removeFilterChip(key: keyof SearchFilterParams) {
     const updated: SearchFilterParams = {
       ...filters,
-      [key]: key === "category" ? "all" : "",
+      [key]: key === "category" ? "all" : key === "annual_only" ? false : "",
     };
     setFilters(updated);
     void handleStructuredSearch(undefined, updated);
@@ -301,6 +312,24 @@ export function EventsDashboard({
                 );
               })}
             </div>
+
+            <button
+              type="button"
+              aria-pressed={Boolean(filters.annual_only)}
+              onClick={() => {
+                const next = { ...filters, annual_only: !filters.annual_only };
+                setFilters(next);
+                void handleStructuredSearch(undefined, next);
+              }}
+              className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-4 text-xs font-semibold transition ${
+                filters.annual_only
+                  ? "border-accent bg-accent text-[#111]"
+                  : "border-white/20 bg-white/5 text-white hover:border-accent"
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              Yearly Classics
+            </button>
 
             <button
               type="button"
@@ -471,9 +500,16 @@ export function EventsDashboard({
                       className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-black/55"
                     />
                     <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 py-3.5">
-                      <span className="rounded-full bg-black/60 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider backdrop-blur-md">
-                        {ev.category}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-full bg-black/60 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider backdrop-blur-md">
+                          {ev.category}
+                        </span>
+                        {ev.is_annual && (
+                          <span className="rounded-full bg-accent px-2.5 py-0.5 text-[10px] font-bold text-[#111]">
+                            Annual Flagship • {formatOrdinalEdition(ev.edition_number)}
+                          </span>
+                        )}
+                      </div>
                       <span className="rounded-md bg-black/60 px-2 py-0.5 font-mono text-[11px] font-semibold backdrop-blur-md">
                         {ev.event_code}
                       </span>
@@ -500,6 +536,22 @@ export function EventsDashboard({
                           <MapPin className="h-3.5 w-3.5 shrink-0 text-accent" />
                           <span className="truncate">{ev.venue}</span>
                         </p>
+                        {ev.organizer_name && (
+                          <p className="truncate text-[11px] text-white/80">
+                            Host: <span className="font-medium text-white">{ev.organizer_name}</span>
+                            {ev.committee_partner_firms && ev.committee_partner_firms.length > 0 && (
+                              <span className="text-stage-muted">
+                                {" "}
+                                • {ev.committee_partner_firms.length} partner firms
+                              </span>
+                            )}
+                          </p>
+                        )}
+                        {ev.is_annual && ev.past_avg_attendance_pct != null && (
+                          <p className="text-[11px] font-medium text-emerald-300">
+                            Past track record: {ev.past_avg_attendance_pct}% avg sell-through
+                          </p>
+                        )}
                       </div>
                     </div>
 

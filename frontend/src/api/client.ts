@@ -101,6 +101,7 @@ export const eventsApi = {
       endDt.setHours(23, 59, 59, 999);
       params.set("end_date", endDt.toISOString());
     }
+    if (filters.annual_only) params.set("annual_only", "true");
     const qs = params.toString();
     return request<EventItem[]>(qs ? `/events/search?${qs}` : "/events");
   },

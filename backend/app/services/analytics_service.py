@@ -6,10 +6,20 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.domain.models import Booking, Event, ensure_utc, utc_now
+from app.domain.models import (
+    Booking,
+    CommitteeFirmLink,
+    Event,
+    EventSeriesMetadata,
+    Organizer,
+    OrganizerEvent,
+    ensure_utc,
+    utc_now,
+)
 from app.domain.schemas import (
     AnalyticsSummaryResponse,
     CategoryAnalyticsItem,
+    CommitteePerformanceItem,
     DemandInsightItem,
 )
 
@@ -83,7 +93,72 @@ class AnalyticsService:
             total_revenue=total_revenue,
             category_breakdown=category_breakdown,
             demand_insights=demand_insights,
+            committee_performance=self._build_committee_performance(
+                events_by_id=events_by_id, confirmed_bookings=confirmed
+            ),
         )
+
+    def _build_committee_performance(
+        self,
+        events_by_id: dict[int, Event],
+        confirmed_bookings: list[Booking],
+    ) -> list[CommitteePerformanceItem]:
+        """Compute confirmed revenue, annual event count, and fill rate per organising body."""
+        organizers = list(self._session.scalars(select(Organizer)).all())
+        if not organizers:
+            return []
+
+        links = list(self._session.scalars(select(OrganizerEvent)).all())
+        events_by_org: dict[int, list[Event]] = defaultdict(list)
+        org_by_event: dict[int, int] = {}
+        for link in links:
+            ev = events_by_id.get(link.event_id)
+            if ev is not None:
+                events_by_org[link.organizer_id].append(ev)
+                org_by_event[link.event_id] = link.organizer_id
+
+        rev_by_org: dict[int, float] = defaultdict(float)
+        for booking in confirmed_bookings:
+            oid = org_by_event.get(booking.event_id)
+            if oid is not None:
+                rev_by_org[oid] += booking.total_price
+
+        annual_ids = set(
+            self._session.scalars(
+                select(EventSeriesMetadata.event_id).where(EventSeriesMetadata.is_annual.is_(True))
+            ).all()
+        )
+        partner_counts: dict[int, int] = defaultdict(int)
+        for link in self._session.scalars(select(CommitteeFirmLink)).all():
+            partner_counts[link.committee_id] += 1
+
+        leaderboard: list[CommitteePerformanceItem] = []
+        for org in organizers:
+            hosted = events_by_org.get(org.id, [])
+            cap = sum(max(0, ev.total_seats) for ev in hosted)
+            sold = sum(max(0, ev.total_seats - ev.seats_available) for ev in hosted)
+            fill_rate = round((sold / cap) * 100.0, 1) if cap > 0 else 0.0
+            annual_cnt = sum(1 for ev in hosted if ev.id in annual_ids)
+            leaderboard.append(
+                CommitteePerformanceItem(
+                    organizer_id=org.id,
+                    name=org.name,
+                    kind=org.kind,
+                    confirmed_revenue=round(rev_by_org.get(org.id, 0.0), 2),
+                    annual_events_count=annual_cnt,
+                    fill_rate_pct=fill_rate,
+                    partner_firms_count=partner_counts.get(org.id, 0),
+                )
+            )
+        leaderboard.sort(
+            key=lambda item: (
+                -item.confirmed_revenue,
+                -item.annual_events_count,
+                -item.fill_rate_pct,
+                item.name,
+            )
+        )
+        return leaderboard
 
     def _calc_occupancy_pct(self, event: Event) -> float:
         capacity = max(event.total_seats, event.seats_available)

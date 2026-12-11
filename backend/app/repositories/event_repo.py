@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.domain.models import Event, ensure_utc
+from app.domain.models import Event, EventSeriesMetadata, ensure_utc
 from app.domain.schemas import EventSearchCriteria
 
 
@@ -70,6 +70,11 @@ class SQLAlchemyEventRepository:
             stmt = stmt.where(Event.ticket_price >= criteria.min_price)
         if criteria.max_price is not None:
             stmt = stmt.where(Event.ticket_price <= criteria.max_price)
+        if criteria.annual_only:
+            annual_event_ids = select(EventSeriesMetadata.event_id).where(
+                EventSeriesMetadata.is_annual.is_(True)
+            )
+            stmt = stmt.where(Event.id.in_(annual_event_ids))
         if criteria.query:
             term = f"%{criteria.query.strip()}%"
             stmt = stmt.where(

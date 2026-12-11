@@ -55,10 +55,11 @@ def search_events(
     max_price: float | None = Query(default=None, ge=0),
     q: str | None = Query(default=None),
     include_past: bool = Query(default=False),
+    annual_only: bool = Query(default=False),
     _current_user: User = Depends(get_current_user),
     event_service: EventService = Depends(get_event_service),
 ) -> list[EventPublic]:
-    """Search upcoming events by name, venue, category, date range, or price range."""
+    """Search upcoming events by name, venue, category, date range, price, or annual flag."""
     criteria = EventSearchCriteria(
         name=name,
         venue=venue,
@@ -69,6 +70,7 @@ def search_events(
         max_price=max_price,
         query=q,
         include_past=include_past,
+        annual_only=annual_only,
     )
     return event_service.search_events(criteria)
 
@@ -135,6 +137,7 @@ def create_event(
         organizer_service.link_event_and_announce(
             organizer_id=payload.organizer_id, event_id=created.id, is_new=True
         )
+        return event_service.get_event(created.id)
     return created
 
 
@@ -154,6 +157,7 @@ def update_event(
         organizer_service.link_event_and_announce(
             organizer_id=payload.organizer_id, event_id=updated.id, is_new=False
         )
+        return event_service.get_event(updated.id)
     else:
         price_label = "Free" if updated.ticket_price == 0 else f"INR {int(updated.ticket_price)}"
         organizer_service.record_event_lifecycle_update(

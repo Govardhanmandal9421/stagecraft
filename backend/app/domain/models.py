@@ -188,3 +188,45 @@ class UserPreference(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
     )
+
+
+class CommitteeFirmLink(Base):
+    """Many-to-many alliance linking organising committees with partner production firms."""
+
+    __tablename__ = "committee_firms"
+    __table_args__ = (
+        UniqueConstraint("committee_id", "firm_id", name="uq_committee_firm_link"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    committee_id: Mapped[int] = mapped_column(
+        ForeignKey("organizers.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    firm_id: Mapped[int] = mapped_column(
+        ForeignKey("organizers.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    role_in_alliance: Mapped[str] = mapped_column(
+        String(120), nullable=False, default="Partner Producer"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class EventSeriesMetadata(Base):
+    """Normalized annual recurring series metadata attached 1:1 to flagship events."""
+
+    __tablename__ = "event_series_metadata"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    event_id: Mapped[int] = mapped_column(
+        ForeignKey("events.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+    is_annual: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    edition_number: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    series_slug: Mapped[str | None] = mapped_column(
+        String(100), index=True, nullable=True, default=None
+    )
+    past_avg_attendance_pct: Mapped[float | None] = mapped_column(
+        Float, nullable=True, default=None
+    )
