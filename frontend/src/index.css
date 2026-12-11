@@ -367,11 +367,13 @@ body.light .sc-curve {
 
 @media (max-width: 760px) {
   .sc-hero {
+    height: auto;
+    min-height: 100svh;
     grid-template-columns: 1fr;
     align-content: center;
     text-align: center;
-    gap: 10px;
-    padding-top: 84px;
+    gap: 12px;
+    padding: 84px 20px 44px;
   }
 
   .sc-hero-copy {
@@ -384,20 +386,24 @@ body.light .sc-curve {
   }
 
   .sc-pass {
-    width: 150px;
-    height: 260px;
+    width: 156px;
+    height: 266px;
+  }
+
+  .sc-pass-media {
+    height: 60%;
   }
 
   .sc-pass-left {
-    left: 8%;
+    left: 6%;
   }
 
   .sc-pass-right {
-    left: 50%;
+    left: 49%;
   }
 
   .sc-pass-single {
-    margin-left: -75px;
+    margin-left: -78px;
   }
 
   .sc-pass-meta {
@@ -406,7 +412,7 @@ body.light .sc-curve {
   }
 
   .sc-pass-meta b {
-    font-size: 14px;
+    font-size: 13px;
   }
 
   .sc-tile {

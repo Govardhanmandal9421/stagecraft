@@ -126,7 +126,7 @@ export function HomeStory({
                   className="sc-pass-media object-cover"
                 />
                 <div className="sc-pass-meta">
-                  <b className="line-clamp-2">{ev.name}</b>
+                  <b className="line-clamp-1 sm:line-clamp-2">{ev.name}</b>
                   <span className="block truncate">{formatShortDate(ev.date_time)}</span>
                   <span className="block truncate">{extractCity(ev.venue)}</span>
                 </div>
