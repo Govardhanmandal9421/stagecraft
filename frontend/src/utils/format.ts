@@ -1,5 +1,5 @@
-export function formatCurrency(amount: number): string {
-  if (amount === 0) return "FREE";
+export function formatCurrency(amount: number, freeLabel = true): string {
+  if (amount === 0 && freeLabel) return "FREE";
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",

@@ -152,7 +152,7 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
           className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-rose-700"
         >
           <Plus className="h-4 w-4" />
-          + Create Event
+          Create Event
         </button>
       </div>
 
@@ -180,7 +180,7 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
               <div className="rounded-2xl bg-stone-50 p-4">
                 <p className="text-xs font-semibold text-slate-500">Confirmed Revenue</p>
                 <p className="mt-1 font-display text-2xl font-bold text-slate-900">
-                  {formatCurrency(analytics.total_revenue)}
+                  {formatCurrency(analytics.total_revenue, false)}
                 </p>
               </div>
               <div className="rounded-2xl bg-stone-50 p-4">
@@ -215,13 +215,15 @@ export function AdminStudio({ events, analytics, onRefreshAll }: AdminStudioProp
                         <span className="capitalize text-slate-700">
                           {cat.category} ({cat.tickets_sold} sold)
                         </span>
-                        <span className="text-slate-900">{formatCurrency(cat.revenue)}</span>
+                        <span className="text-slate-900">
+                          {formatCurrency(cat.revenue, false)}
+                        </span>
                       </div>
                       <div className="mt-1 h-2 overflow-hidden rounded-full bg-stone-100">
                         <div
                           className="h-full rounded-full bg-indigo-600"
                           style={{
-                            width: `${Math.max(4, Math.round((cat.revenue / maxCategoryRevenue) * 100))}%`,
+                            width: `${cat.revenue > 0 ? Math.max(6, Math.round((cat.revenue / maxCategoryRevenue) * 100)) : 0}%`,
                           }}
                         />
                       </div>

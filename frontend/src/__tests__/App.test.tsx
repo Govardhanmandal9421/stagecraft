@@ -298,7 +298,7 @@ describe("StageCraft Frontend Application", () => {
 
     await waitFor(() => {
       expect(screen.getByText(/demand & revenue intelligence/i)).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /\+ create event/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /create event/i })).toBeInTheDocument();
     });
   });
 

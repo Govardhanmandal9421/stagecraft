@@ -104,6 +104,7 @@ export default function App() {
     setBookings([]);
     setRecommendations([]);
     setAnalytics(null);
+    setToast(null);
     setActiveTab("events");
   }
 
