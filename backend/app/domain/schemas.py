@@ -1,8 +1,21 @@
 """Pydantic request and response schemas."""
 
+from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from app.domain.models import ensure_utc
+
+
+def _validate_whole_int(value: Any, minimum: int = 0) -> int:
+    """Reject booleans, floats, and values below minimum."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError("Value must be a whole integer.")
+    if value < minimum:
+        raise ValueError(f"Value must be at least {minimum}.")
+    return value
 
 
 class UserRegisterRequest(BaseModel):
@@ -56,3 +69,120 @@ class AuthResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserPublic
+
+
+class EventCreateRequest(BaseModel):
+    """Payload for creating a new ticketed event (Admin only)."""
+
+    event_code: str = Field(min_length=2, max_length=64)
+    name: str = Field(min_length=2, max_length=200)
+    venue: str = Field(min_length=2, max_length=200)
+    category: str = Field(min_length=2, max_length=80)
+    date_time: datetime
+    ticket_price: float = Field(ge=0)
+    seats_available: Any
+    description: str = Field(default="", max_length=2000)
+
+    @field_validator("event_code", "name", "venue")
+    @classmethod
+    def strip_text(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Field must contain at least 2 characters.")
+        return cleaned
+
+    @field_validator("category")
+    @classmethod
+    def normalize_category(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if len(cleaned) < 2:
+            raise ValueError("Category must contain at least 2 characters.")
+        return cleaned
+
+    @field_validator("date_time")
+    @classmethod
+    def normalize_dt(cls, value: datetime) -> datetime:
+        return ensure_utc(value)
+
+    @field_validator("seats_available")
+    @classmethod
+    def validate_seats(cls, value: Any) -> int:
+        return _validate_whole_int(value, minimum=0)
+
+
+class EventUpdateRequest(BaseModel):
+    """Payload for updating an event (Admin only)."""
+
+    event_code: str | None = Field(default=None, min_length=2, max_length=64)
+    name: str | None = Field(default=None, min_length=2, max_length=200)
+    venue: str | None = Field(default=None, min_length=2, max_length=200)
+    category: str | None = Field(default=None, min_length=2, max_length=80)
+    date_time: datetime | None = None
+    ticket_price: float | None = Field(default=None, ge=0)
+    seats_available: Any = None
+    description: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("event_code", "name", "venue")
+    @classmethod
+    def strip_optional_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Field must contain at least 2 characters.")
+        return cleaned
+
+    @field_validator("category")
+    @classmethod
+    def normalize_optional_category(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return value.strip().lower()
+
+    @field_validator("date_time")
+    @classmethod
+    def normalize_optional_dt(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        return ensure_utc(value)
+
+    @field_validator("seats_available")
+    @classmethod
+    def validate_optional_seats(cls, value: Any) -> int | None:
+        if value is None:
+            return None
+        return _validate_whole_int(value, minimum=0)
+
+
+class EventPublic(BaseModel):
+    """Public representation of an event."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    event_code: str
+    name: str
+    venue: str
+    category: str
+    description: str
+    date_time: datetime
+    ticket_price: float
+    seats_available: int
+    total_seats: int
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True)
+class EventSearchCriteria:
+    """Structured search filters for querying events."""
+
+    name: str | None = None
+    venue: str | None = None
+    category: str | None = None
+    start_date: datetime | None = None
+    end_date: datetime | None = None
+    min_price: float | None = None
+    max_price: float | None = None
+    query: str | None = None
+    include_past: bool = False

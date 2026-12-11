@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.database import Base, get_db
 from app.core.security import BcryptPasswordHasher, JWTTokenService
 from app.domain.models import User
@@ -86,6 +86,7 @@ def client(test_settings: Settings, db_engine):
             session.close()
 
     app.dependency_overrides[get_db] = _override_get_db
+    app.dependency_overrides[get_settings] = lambda: test_settings
     with TestClient(app) as test_client:
         yield test_client
 
