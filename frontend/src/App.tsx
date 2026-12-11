@@ -12,9 +12,11 @@ import { AdminStudio } from "./components/AdminStudio";
 import { AuthView } from "./components/AuthView";
 import { BookModal } from "./components/BookModal";
 import { EventsDashboard } from "./components/EventsDashboard";
+import { HomeStory } from "./components/HomeStory";
 import { MyBookingsView } from "./components/MyBookingsView";
 import { Navbar, type ActiveTab } from "./components/Navbar";
 import { TicketPassModal } from "./components/TicketPassModal";
+import type { StorySection } from "./hooks/useScrollProgress";
 import type {
   AnalyticsSummary,
   AuthResponse,
@@ -28,7 +30,9 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [hydrating, setHydrating] = useState<boolean>(() => Boolean(getStoredToken()));
   const [activeTab, setActiveTab] = useState<ActiveTab>("events");
+  const [activeSection, setActiveSection] = useState<StorySection>("top");
 
+  const [catalogEvents, setCatalogEvents] = useState<EventItem[]>([]);
   const [events, setEvents] = useState<EventItem[]>([]);
   const [adminEvents, setAdminEvents] = useState<EventItem[]>([]);
   const [recommendations, setRecommendations] = useState<RecommendedEvent[]>([]);
@@ -53,6 +57,7 @@ export default function App() {
         eventsApi.recommendations().catch(() => []),
         bookingsApi.mine(),
       ]);
+      setCatalogEvents(upcomingList);
       setEvents(upcomingList);
       setRecommendations(recList);
       setBookings(myBookingList);
@@ -99,6 +104,7 @@ export default function App() {
   function handleLogout() {
     setStoredToken(null);
     setUser(null);
+    setCatalogEvents([]);
     setEvents([]);
     setAdminEvents([]);
     setBookings([]);
@@ -126,8 +132,8 @@ export default function App() {
 
   if (hydrating) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-canvas">
-        <div className="rounded-2xl border border-stone-200 bg-white px-6 py-4 text-sm font-semibold text-slate-700 shadow-sm">
+      <div className="flex min-h-screen items-center justify-center bg-black text-stage-text">
+        <div className="rounded-2xl border border-white/15 bg-stage-surface px-6 py-4 text-sm font-semibold shadow-sm">
           Loading StageCraft session...
         </div>
       </div>
@@ -138,38 +144,59 @@ export default function App() {
     return <AuthView onAuthenticated={handleAuthenticated} />;
   }
 
+  function jumpToSection(section: StorySection) {
+    setActiveTab("events");
+    window.setTimeout(() => {
+      document.getElementById(section)?.scrollIntoView();
+    }, 40);
+  }
+
   return (
-    <div className="min-h-screen bg-canvas">
+    <div className="min-h-screen">
       <Navbar
         user={user}
         activeTab={activeTab}
+        activeSection={activeSection}
         onSelectTab={setActiveTab}
-        onBookNow={() => {
-          setActiveTab("events");
-          window.setTimeout(() => {
-            document.getElementById("all")?.scrollIntoView();
-          }, 50);
-        }}
+        onJumpToSection={jumpToSection}
+        onBookNow={() => jumpToSection("all")}
         onLogout={handleLogout}
       />
 
       {toast && (
-        <div className="no-print fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-xs font-semibold text-white shadow-xl">
+        <div
+          aria-live="polite"
+          className="no-print fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-2xl border border-white/15 bg-stage-surface px-4 py-3 text-xs font-semibold text-white shadow-xl"
+        >
           <CheckCircle2 className="h-4 w-4 text-emerald-400" />
           {toast}
         </div>
       )}
 
-      <main className="mx-auto max-w-7xl px-4 pb-8 pt-20 sm:px-6 lg:px-8">
+      <main
+        className={
+          activeTab === "events"
+            ? "w-full"
+            : "min-h-screen bg-canvas text-ink px-4 pb-12 pt-20 sm:px-6 lg:px-8"
+        }
+      >
+        <div className={activeTab === "events" ? "w-full" : "mx-auto max-w-7xl"}>
         {activeTab === "events" && (
-          <EventsDashboard
-            events={events}
-            recommendations={recommendations}
-            loading={loadingData}
+          <HomeStory
+            catalogEvents={catalogEvents}
             onSelectEventToBook={setBookingTarget}
-            onEventsChanged={setEvents}
-            onResetCatalog={() => refreshAllData(user)}
-          />
+            onJumpToCatalog={() => jumpToSection("all")}
+            onActiveSectionChange={setActiveSection}
+          >
+            <EventsDashboard
+              events={events}
+              recommendations={recommendations}
+              loading={loadingData}
+              onSelectEventToBook={setBookingTarget}
+              onEventsChanged={setEvents}
+              onResetCatalog={() => refreshAllData(user)}
+            />
+          </HomeStory>
         )}
 
         {activeTab === "bookings" && (
@@ -189,6 +216,7 @@ export default function App() {
             onRefreshAll={() => refreshAllData(user)}
           />
         )}
+        </div>
       </main>
 
       {bookingTarget && (

@@ -111,18 +111,17 @@ export function EventsDashboard({
 
   return (
     <div className="space-y-8">
-      {/* Hero + NLP Smart Search */}
-      <section className="relative overflow-hidden rounded-3xl bg-slate-950 p-6 text-white shadow-lg sm:p-8">
-        <div className="absolute -right-24 -top-24 h-64 w-64 rounded-full bg-rose-500/20 blur-3xl" />
+      {/* NLP Smart Search Header */}
+      <section className="relative overflow-hidden rounded-3xl bg-[#161617] p-6 text-white shadow-lg sm:p-8">
         <div className="relative z-10 max-w-3xl">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-amber-200">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-accent">
             <Sparkles className="h-3.5 w-3.5" />
             NLP Intent Search &amp; Real-Time Availability
           </span>
-          <h1 className="mt-3 font-display text-2xl font-bold tracking-tight sm:text-4xl">
-            Book unforgettable live experiences.
-          </h1>
-          <p className="mt-2 text-sm text-slate-300">
+          <h2 className="mt-3 text-2xl font-semibold tracking-tight sm:text-4xl">
+            Choose your night.
+          </h2>
+          <p className="mt-2 text-sm text-stage-muted">
             Search naturally by vibe, city, category, or budget—or filter manually below.
           </p>
 
@@ -204,11 +203,11 @@ export function EventsDashboard({
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-indigo-600" />
-              <h2 id="rec-heading" className="font-display text-lg font-bold text-slate-900">
+              <h2 id="rec-heading" className="font-display text-lg font-bold text-current">
                 Recommended For You
               </h2>
             </div>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs opacity-70">
               Ranked by booking affinity &amp; availability
             </span>
           </div>
@@ -374,7 +373,7 @@ export function EventsDashboard({
       {/* Upcoming Events Catalog */}
       <section aria-labelledby="catalog-heading">
         <div className="mb-4 flex items-center justify-between">
-          <h2 id="catalog-heading" className="font-display text-xl font-bold text-slate-900">
+          <h2 id="catalog-heading" className="font-display text-xl font-bold text-current">
             Upcoming Events ({events.length})
           </h2>
         </div>
