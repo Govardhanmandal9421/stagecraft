@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Ban, Calendar, CalendarPlus, CheckCircle2, MapPin, Printer, X } from "lucide-react";
 import { downloadBookingIcs } from "../services/calendarIcs";
 import type { BookingItem } from "../types/api";
@@ -30,7 +31,7 @@ export function TicketPassModal({ booking, holderName, onClose }: TicketPassModa
     };
   }, [onClose]);
 
-  return (
+  return createPortal(
     <div
       data-printable-pass-root=""
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
@@ -173,6 +174,7 @@ export function TicketPassModal({ booking, holderName, onClose }: TicketPassModa
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
