@@ -483,3 +483,29 @@ class OrganizerPostPublic(BaseModel):
     title: str
     message: str
     created_at: datetime
+
+
+class BookingVerifyRequest(BaseModel):
+    """Admin payload for gate QR/reference ticket verification."""
+
+    booking_reference: str = Field(min_length=3, max_length=64)
+
+    @field_validator("booking_reference")
+    @classmethod
+    def normalize_reference(cls, value: str) -> str:
+        cleaned = value.strip().upper()
+        if len(cleaned) < 3:
+            raise ValueError("booking_reference must contain at least 3 characters.")
+        return cleaned
+
+
+class BookingVerifyResponse(BaseModel):
+    """Structured QR gate check-in outcome for venue staff."""
+
+    status: Literal["valid", "cancelled", "checked_in", "not_found"]
+    message: str
+    booking_reference: str
+    event_name: str | None = None
+    attendee_name: str | None = None
+    tickets: int | None = None
+    checked_in_at: datetime | None = None

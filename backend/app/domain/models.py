@@ -230,3 +230,46 @@ class EventSeriesMetadata(Base):
     past_avg_attendance_pct: Mapped[float | None] = mapped_column(
         Float, nullable=True, default=None
     )
+
+
+class BookingCheckIn(Base):
+    """Gate entry audit record marking a confirmed booking reference as checked in."""
+
+    __tablename__ = "booking_checkins"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    booking_id: Mapped[int] = mapped_column(
+        ForeignKey("bookings.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+    booking_reference: Mapped[str] = mapped_column(
+        String(32), unique=True, index=True, nullable=False
+    )
+    verified_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    checked_in_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class BookingIdempotency(Base):
+    """Per-user idempotency key ledger preventing duplicate bookings on network retries."""
+
+    __tablename__ = "booking_idempotency"
+    __table_args__ = (
+        UniqueConstraint("user_id", "idempotency_key", name="uq_user_booking_idempotency"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    idempotency_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    event_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    tickets: Mapped[int] = mapped_column(Integer, nullable=False)
+    booking_id: Mapped[int] = mapped_column(
+        ForeignKey("bookings.id", ondelete="CASCADE"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )

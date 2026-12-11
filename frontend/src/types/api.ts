@@ -246,3 +246,13 @@ export interface OrganizerPostItem {
   message: string;
   created_at: string;
 }
+
+export interface BookingVerifyResponse {
+  status: "valid" | "cancelled" | "checked_in" | "not_found";
+  message: string;
+  booking_reference: string;
+  event_name?: string | null;
+  attendee_name?: string | null;
+  tickets?: number | null;
+  checked_in_at?: string | null;
+}

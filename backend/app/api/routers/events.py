@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Header, Query, status
 
 from app.api.dependencies import (
     get_booking_service,
@@ -186,6 +186,7 @@ def delete_event(
 def book_event_tickets(
     event_id: int,
     payload: BookTicketsRequest,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     current_user: User = Depends(get_current_user),
     booking_service: BookingService = Depends(get_booking_service),
 ) -> BookingPublic:
@@ -194,6 +195,7 @@ def book_event_tickets(
         user_id=current_user.id,
         event_id=event_id,
         tickets=payload.tickets,
+        idempotency_key=idempotency_key,
     )
 
 

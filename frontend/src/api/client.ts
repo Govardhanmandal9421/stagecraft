@@ -2,6 +2,7 @@ import type {
   AnalyticsSummary,
   AuthResponse,
   BookingItem,
+  BookingVerifyResponse,
   EventItem,
   EventPayload,
   OrganizerItem,
@@ -135,9 +136,14 @@ export const eventsApi = {
       method: "DELETE",
     });
   },
-  book(eventId: number, tickets: number): Promise<BookingItem> {
+  book(eventId: number, tickets: number, idempotencyKey?: string): Promise<BookingItem> {
+    const headers: Record<string, string> = {};
+    if (idempotencyKey) {
+      headers["Idempotency-Key"] = idempotencyKey;
+    }
     return request<BookingItem>(`/events/${eventId}/book`, {
       method: "POST",
+      headers,
       body: JSON.stringify({ tickets }),
     });
   },
@@ -156,6 +162,12 @@ export const bookingsApi = {
   cancel(bookingId: number): Promise<BookingItem> {
     return request<BookingItem>(`/bookings/${bookingId}/cancel`, {
       method: "POST",
+    });
+  },
+  verify(bookingReference: string): Promise<BookingVerifyResponse> {
+    return request<BookingVerifyResponse>("/bookings/verify", {
+      method: "POST",
+      body: JSON.stringify({ booking_reference: bookingReference }),
     });
   },
 };

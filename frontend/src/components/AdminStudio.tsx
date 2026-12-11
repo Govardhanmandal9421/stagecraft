@@ -6,11 +6,18 @@ import {
   Edit3,
   Plus,
   PlusCircle,
+  QrCode,
   Trash2,
   X,
 } from "lucide-react";
-import { eventsApi } from "../api/client";
-import type { AnalyticsSummary, EventItem, EventPayload, OrganizerItem } from "../types/api";
+import { bookingsApi, eventsApi } from "../api/client";
+import type {
+  AnalyticsSummary,
+  BookingVerifyResponse,
+  EventItem,
+  EventPayload,
+  OrganizerItem,
+} from "../types/api";
 import { formatCurrency, formatShortDate, isPastDate } from "../utils/format";
 
 interface AdminStudioProps {
@@ -65,6 +72,10 @@ export function AdminStudio({
   const [deleteTarget, setDeleteTarget] = useState<EventItem | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [verifyRef, setVerifyRef] = useState("");
+  const [verifying, setVerifying] = useState(false);
+  const [verifyResult, setVerifyResult] = useState<BookingVerifyResponse | null>(null);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!initialDraft) return;
@@ -171,6 +182,23 @@ export function AdminStudio({
       setError(err instanceof Error ? err.message : "Failed to delete event.");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleVerifySubmit(e: FormEvent) {
+    e.preventDefault();
+    const cleaned = verifyRef.trim();
+    if (!cleaned) return;
+    setVerifying(true);
+    setVerifyError(null);
+    try {
+      const result = await bookingsApi.verify(cleaned);
+      setVerifyResult(result);
+    } catch (err) {
+      setVerifyError(err instanceof Error ? err.message : "Failed to verify ticket code.");
+      setVerifyResult(null);
+    } finally {
+      setVerifying(false);
     }
   }
 
@@ -395,6 +423,84 @@ export function AdminStudio({
               </div>
             )}
           </>
+        )}
+      </section>
+
+      {/* QR Gate Check-In Verification */}
+      <section
+        aria-labelledby="gate-checkin-heading"
+        className="space-y-4 rounded-[24px] border border-white/10 bg-[#161617] p-6 shadow-xl"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <QrCode className="h-5 w-5 text-accent" aria-hidden="true" />
+            <h2 id="gate-checkin-heading" className="text-xl font-semibold text-white">
+              QR Gate Check-In
+            </h2>
+          </div>
+          <span className="text-xs text-stage-muted">
+            Verify SC booking codes at venue entry and prevent duplicate gate scans
+          </span>
+        </div>
+
+        <form onSubmit={handleVerifySubmit} className="flex flex-col gap-2.5 sm:flex-row">
+          <input
+            type="text"
+            value={verifyRef}
+            onChange={(e) => setVerifyRef(e.target.value)}
+            aria-label="Booking Reference Code"
+            placeholder="Enter booking reference (e.g. SC-SEED1001)"
+            className="min-h-[44px] flex-1 rounded-xl border border-white/20 bg-white/5 px-4 font-mono text-sm uppercase text-white placeholder:normal-case placeholder:text-stage-muted/60 outline-none focus:border-accent"
+          />
+          <button
+            type="submit"
+            disabled={verifying}
+            className="min-h-[44px] rounded-xl bg-accent px-6 text-sm font-semibold text-[#111] transition hover:brightness-105 disabled:opacity-60"
+          >
+            {verifying ? "Checking..." : "Verify Ticket"}
+          </button>
+        </form>
+
+        {verifyError && (
+          <div
+            role="alert"
+            className="rounded-xl border border-rose-400/40 bg-rose-950/75 px-4 py-2.5 text-xs text-rose-200"
+          >
+            {verifyError}
+          </div>
+        )}
+
+        {verifyResult && (
+          <div
+            role="status"
+            className={`rounded-2xl border p-4 text-xs ${
+              verifyResult.status === "valid"
+                ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-100"
+                : verifyResult.status === "checked_in"
+                  ? "border-amber-400/45 bg-amber-500/15 text-amber-100"
+                  : "border-rose-400/45 bg-rose-500/15 text-rose-100"
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono font-bold uppercase tracking-wider">
+                {verifyResult.status === "valid"
+                  ? "VALID • ENTRY GRANTED"
+                  : verifyResult.status === "checked_in"
+                    ? "ALREADY CHECKED IN"
+                    : verifyResult.status === "cancelled"
+                      ? "CANCELLED • INVALID"
+                      : "NOT FOUND"}
+              </span>
+              <span className="font-mono text-[11px]">{verifyResult.booking_reference}</span>
+            </div>
+            <p className="mt-1.5 font-medium">{verifyResult.message}</p>
+            {verifyResult.event_name && (
+              <p className="mt-1 opacity-90">
+                {verifyResult.event_name} • {verifyResult.attendee_name ?? "Attendee"} (
+                {verifyResult.tickets ?? 1} ticket(s))
+              </p>
+            )}
+          </div>
         )}
       </section>
 

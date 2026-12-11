@@ -191,9 +191,13 @@ export default function App() {
     await refreshAllData(user);
   }
 
-  async function handleConfirmBooking(eventId: number, tickets: number) {
+  async function handleConfirmBooking(
+    eventId: number,
+    tickets: number,
+    idempotencyKey?: string
+  ) {
     if (!user) return;
-    const created = await eventsApi.book(eventId, tickets);
+    const created = await eventsApi.book(eventId, tickets, idempotencyKey);
     setBookingTarget(null);
     setFreshBookingPass(created);
     showToast(`Confirmed ${tickets} ticket(s) • Ref ${created.booking_reference}`);
