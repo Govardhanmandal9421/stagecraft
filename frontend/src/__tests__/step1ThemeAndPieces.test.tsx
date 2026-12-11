@@ -101,6 +101,58 @@ describe("Step 1: Theme and shared pieces", () => {
     expect(container.querySelector("canvas")).toBeInTheDocument();
   });
 
+  it("matches topic-specific photos from event titles before falling back to category jpg", () => {
+    const { rerender } = render(
+      <EventArt
+        category="concert"
+        title="IndiElectronica Sunset Arena"
+        seed={109}
+        availableImages={["concert", "concert-edm", "concert-acoustic"]}
+      />
+    );
+    expect(screen.getByRole("img", { name: "IndiElectronica Sunset Arena" })).toHaveAttribute(
+      "src",
+      "/images/concert-edm.jpg"
+    );
+
+    rerender(
+      <EventArt
+        category="concert"
+        title="Arijit & Symphony Unplugged Live"
+        seed={104}
+        availableImages={["concert", "concert-edm", "concert-acoustic"]}
+      />
+    );
+    expect(screen.getByRole("img", { name: "Arijit & Symphony Unplugged Live" })).toHaveAttribute(
+      "src",
+      "/images/concert-acoustic.jpg"
+    );
+
+    rerender(
+      <EventArt
+        category="conference"
+        title="Applied NLP & Open-Source GenAI Summit"
+        seed={215}
+        availableImages={["conference", "conference-genai"]}
+      />
+    );
+    expect(
+      screen.getByRole("img", { name: "Applied NLP & Open-Source GenAI Summit" })
+    ).toHaveAttribute("src", "/images/conference-genai.jpg");
+
+    rerender(
+      <EventArt
+        category="workshop"
+        title="Open-Source Craft & Community Hack Night"
+        seed={319}
+        availableImages={["workshop", "workshop-hack"]}
+      />
+    );
+    expect(
+      screen.getByRole("img", { name: "Open-Source Craft & Community Hack Night" })
+    ).toHaveAttribute("src", "/images/workshop-hack.jpg");
+  });
+
   it("schedules requestAnimationFrame on scroll, cleans up on unmount, and respects reduced motion", () => {
     const rafQueue: FrameRequestCallback[] = [];
     const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {

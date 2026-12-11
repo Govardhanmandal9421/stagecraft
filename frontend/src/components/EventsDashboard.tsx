@@ -17,6 +17,7 @@ import type {
   SmartSearchResponse,
 } from "../types/api";
 import { formatCurrency, formatEventDate, getCategoryTheme, isPastDate } from "../utils/format";
+import { EventArt } from "./EventArt";
 
 interface EventsDashboardProps {
   events: EventItem[];
@@ -419,12 +420,24 @@ export function EventsDashboard({
                   key={ev.id}
                   className="group flex flex-col overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
                 >
-                  <div className={`bg-gradient-to-r ${theme.gradient} px-5 py-4 text-white`}>
-                    <div className="flex items-center justify-between">
-                      <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider backdrop-blur-sm">
+                  <div className="relative h-44 w-full overflow-hidden bg-[#101014] text-white">
+                    <EventArt
+                      category={ev.category}
+                      title={ev.name}
+                      seed={ev.id}
+                      width={660}
+                      height={440}
+                      className="h-full w-full object-cover transition duration-500 ease-out group-hover:scale-105"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-black/55"
+                    />
+                    <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 py-3.5">
+                      <span className="rounded-full bg-black/55 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider backdrop-blur-md">
                         {ev.category}
                       </span>
-                      <span className="rounded-md bg-black/25 px-2 py-0.5 font-mono text-[11px] font-semibold">
+                      <span className="rounded-md bg-black/55 px-2 py-0.5 font-mono text-[11px] font-semibold backdrop-blur-md">
                         {ev.event_code}
                       </span>
                     </div>

@@ -68,7 +68,13 @@
   grid-template-columns: 1fr 1fr;
   align-items: center;
   padding: 60px max(24px, calc(50% - 560px)) 0;
-  background: radial-gradient(90% 70% at 68% 35%, #a9b4c4, #3a414d 40%, #0a0b0e 80%, #000000);
+  background-color: #000000;
+  background-image:
+    radial-gradient(90% 70% at 68% 35%, rgba(169, 180, 196, 0.24), rgba(10, 11, 14, 0.72) 48%, rgba(0, 0, 0, 0.96) 85%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.58) 54%, rgba(0, 0, 0, 0.35) 100%),
+    url("/images/stage-backdrop.jpg");
+  background-position: center;
+  background-size: cover;
   color: #ffffff;
 }
 
@@ -330,7 +336,12 @@ body.light .sc-stat-label {
 
 /* Closing Curved Section */
 .sc-curve {
-  background: #000000;
+  background-color: #000000;
+  background-image:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.94) 100%),
+    url("/images/stage-backdrop.jpg");
+  background-position: center bottom;
+  background-size: cover;
   color: #ffffff;
   border-radius: 50% 50% 0 0 / 70px 70px 0 0;
   text-align: center;

@@ -48,10 +48,10 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
 
   return (
     <main
-      className="flex min-h-screen items-center justify-center px-4 py-10 text-stage-text"
+      className="flex min-h-screen items-center justify-center bg-[#000000] bg-cover bg-center px-4 py-10 text-stage-text"
       style={{
-        background:
-          "radial-gradient(90% 70% at 68% 35%, #a9b4c4 0%, #3a414d 40%, #0a0b0e 80%, #000000 100%)",
+        backgroundImage:
+          'radial-gradient(90% 70% at 68% 35%, rgba(169, 180, 196, 0.22) 0%, rgba(10, 11, 14, 0.82) 55%, rgba(0, 0, 0, 0.96) 100%), url("/images/stage-backdrop.jpg")',
       }}
     >
       <div className="grid w-full max-w-5xl items-center gap-8 lg:grid-cols-12">

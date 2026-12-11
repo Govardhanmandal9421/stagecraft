@@ -294,6 +294,61 @@ function getBuildAvailableImages(): string[] {
   return typeof __AVAILABLE_CATEGORY_IMAGES__ !== "undefined" ? __AVAILABLE_CATEGORY_IMAGES__ : [];
 }
 
+const TOPIC_IMAGE_RULES: ReadonlyArray<{ pattern: RegExp; slug: string }> = [
+  { pattern: /\b(electronica|edm|dj|synth|sunset arena|club night|rave)\b/i, slug: "concert-edm" },
+  { pattern: /\b(acoustic|symphony|unplugged|orchestra|arijit|sufi|classical)\b/i, slug: "concert-acoustic" },
+  { pattern: /\b(genai|nlp|llm|neural|open[- ]source genai)\b/i, slug: "conference-genai" },
+  { pattern: /\b(conclave|craftsmanship|keynote|summit|conference)\b/i, slug: "conference" },
+  { pattern: /\b(hack ?night|hackathon|community craft|jam)\b/i, slug: "workshop-hack" },
+  { pattern: /\b(bootcamp|workshop|fastapi|docker|pytorch|lab|training)\b/i, slug: "workshop" },
+  { pattern: /\b(marathon|midnight run|half marathon|sprint|championship)\b/i, slug: "sports" },
+  { pattern: /\b(play|theatre|drama|act|stage play|guild)\b/i, slug: "theatre" },
+  { pattern: /\b(comedy|open mic|stand[- ]?up|laugh|improv)\b/i, slug: "comedy" },
+];
+
+const CATEGORY_IMAGE_ALIASES: Readonly<Record<string, string[]>> = {
+  concert: ["concert"],
+  music: ["music", "concert"],
+  conference: ["conference"],
+  tech: ["tech", "conference"],
+  workshop: ["workshop"],
+  sports: ["sports"],
+  theatre: ["theatre"],
+  comedy: ["comedy"],
+};
+
+/**
+ * Resolves prioritized `/images/<slug>.jpg` stems matching the event title/topic first,
+ * followed by category and category alias fallbacks.
+ */
+export function resolveEventImageCandidates(category: string, title = ""): string[] {
+  const candidates: string[] = [];
+  const pushUnique = (slug: string) => {
+    const clean = slug.trim().toLowerCase();
+    if (clean && !candidates.includes(clean)) {
+      candidates.push(clean);
+    }
+  };
+
+  if (title.trim()) {
+    for (const rule of TOPIC_IMAGE_RULES) {
+      if (rule.pattern.test(title)) {
+        pushUnique(rule.slug);
+      }
+    }
+  }
+
+  const normalizedCategory = category.trim().toLowerCase();
+  if (normalizedCategory) {
+    pushUnique(normalizedCategory);
+    for (const alias of CATEGORY_IMAGE_ALIASES[normalizedCategory] ?? []) {
+      pushUnique(alias);
+    }
+  }
+
+  return candidates;
+}
+
 export function EventArt({
   category,
   title = "",
@@ -306,30 +361,35 @@ export function EventArt({
   ...rest
 }: EventArtProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [imageFailed, setImageFailed] = useState(false);
+  const [failedSlugs, setFailedSlugs] = useState<string[]>([]);
 
-  const normalizedCategory = category.trim().toLowerCase();
   const availableList = availableImages ?? getBuildAvailableImages();
-  const hasPhoto = Boolean(normalizedCategory && availableList.includes(normalizedCategory));
+  const candidates = resolveEventImageCandidates(category, title);
+  const selectedSlug = candidates.find(
+    (slug) => availableList.includes(slug) && !failedSlugs.includes(slug)
+  );
+  const hasPhoto = Boolean(selectedSlug);
 
   useEffect(() => {
-    setImageFailed(false);
-  }, [normalizedCategory]);
+    setFailedSlugs([]);
+  }, [category, title]);
 
   useEffect(() => {
-    if (hasPhoto && !imageFailed) return;
+    if (hasPhoto) return;
     if (canvasRef.current) {
       paintEventArt(canvasRef.current, category, seed);
     }
-  }, [category, seed, hasPhoto, imageFailed]);
+  }, [category, seed, hasPhoto]);
 
-  if (hasPhoto && !imageFailed) {
+  if (hasPhoto && selectedSlug) {
     return (
       <img
-        src={`/images/${normalizedCategory}.jpg`}
+        src={`/images/${selectedSlug}.jpg`}
         alt={ariaHidden ? "" : title || `${category} event`}
         aria-hidden={ariaHidden}
-        onError={() => setImageFailed(true)}
+        onError={() =>
+          setFailedSlugs((prev) => (prev.includes(selectedSlug) ? prev : [...prev, selectedSlug]))
+        }
         className={className}
         {...rest}
       />
