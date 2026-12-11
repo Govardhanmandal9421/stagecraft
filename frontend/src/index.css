@@ -2,21 +2,89 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --acc: #ffb21e;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --focus-ring: #2997ff;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
   }
 
   body {
-    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
-    background-color: #faf9f5;
-    color: #0f172a;
+    font-family: "Poppins", system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.55;
+    overflow-x: clip;
+    transition: background-color 0.6s ease, color 0.6s ease;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 3px;
   }
 }
 
+.sc-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-reveal {
+  opacity: 0;
+  transform: translateY(60px);
+  transition: opacity 1s var(--ease), transform 1s var(--ease);
+}
+
+.sc-reveal.in {
+  opacity: 1;
+  transform: none;
+}
+
 .ticket-perforation {
-  background-image: radial-gradient(circle at 0 50%, #faf9f5 8px, transparent 9px),
-    radial-gradient(circle at 100% 50%, #faf9f5 8px, transparent 9px);
+  background-image: radial-gradient(circle at 0 50%, #000000 8px, transparent 9px),
+    radial-gradient(circle at 100% 50%, #000000 8px, transparent 9px);
+}
+
+@keyframes sc-up {
+  from {
+    opacity: 0;
+    transform: translateY(50px);
+  }
+}
+
+@keyframes sc-float {
+  50% {
+    transform: translateY(-18px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .sc-reveal {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @media print {
