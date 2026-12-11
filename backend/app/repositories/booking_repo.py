@@ -30,13 +30,17 @@ class SQLAlchemyBookingRepository:
         )
         return list(self._session.scalars(stmt).all())
 
+    def _require_event(self, event_id: int) -> Event:
+        event = self._session.get(Event, event_id)
+        if event is None:
+            raise NotFoundError(f"Event with id {event_id} was not found.")
+        return event
+
     def create_booking_atomic(
         self, user_id: int, event_id: int, tickets: int, now: datetime
     ) -> Booking:
         """Reserve seats atomically inside a single database transaction."""
-        event = self._session.get(Event, event_id)
-        if event is None:
-            raise NotFoundError(f"Event with id {event_id} was not found.")
+        event = self._require_event(event_id)
 
         if ensure_utc(event.date_time) <= ensure_utc(now):
             raise BusinessRuleError("Cannot book tickets for a past or already-started event.")
@@ -83,9 +87,7 @@ class SQLAlchemyBookingRepository:
             self._session.rollback()
             raise NotFoundError(f"Event with id {event_id} was not found.")
         self._session.commit()
-        event = self._session.get(Event, event_id)
-        if event is None:
-            raise NotFoundError(f"Event with id {event_id} was not found.")
+        event = self._require_event(event_id)
         self._session.refresh(event)
         return event
 
