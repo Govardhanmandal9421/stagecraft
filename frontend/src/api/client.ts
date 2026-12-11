@@ -6,12 +6,15 @@ import type {
   EventPayload,
   OrganizerItem,
   OrganizerPostItem,
+  ProfileSummary,
   RecommendationParams,
   RecommendedEvent,
   SearchFilterParams,
   SmartSearchResponse,
   SubscriptionStatus,
   User,
+  UserPreferences,
+  UserPreferencesUpdate,
 } from "../types/api";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
@@ -188,5 +191,20 @@ export const organizersApi = {
       method: "POST",
       body: JSON.stringify(payload),
     });
+  },
+};
+
+export const profileApi = {
+  getPreferences(): Promise<UserPreferences> {
+    return request<UserPreferences>("/profile/preferences");
+  },
+  updatePreferences(payload: UserPreferencesUpdate): Promise<UserPreferences> {
+    return request<UserPreferences>("/profile/preferences", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  },
+  summary(): Promise<ProfileSummary> {
+    return request<ProfileSummary>("/profile/summary");
   },
 };

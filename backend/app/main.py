@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.api.routers import analytics, auth, bookings, events, organizers
+from app.api.routers import analytics, auth, bookings, events, organizers, profile
 from app.core.config import Settings, get_settings
 from app.core.database import Base, create_db_engine
 from app.core.exceptions import (
@@ -71,6 +71,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(bookings.router)
     application.include_router(analytics.router)
     application.include_router(organizers.router)
+    application.include_router(profile.router)
 
     @application.get("/api/health", tags=["Health"])
     def health_check() -> dict[str, str]:

@@ -87,6 +87,35 @@ export interface RecommendedEvent {
   event: EventItem;
   score: number;
   reason: string;
+  match_factors?: string[];
+  is_exploratory?: boolean;
+}
+
+export interface UserPreferences {
+  preferred_categories: string[];
+  preferred_city: string;
+  max_budget: number | null;
+  allow_history_personalization: boolean;
+  updated_at: string;
+}
+
+export interface UserPreferencesUpdate {
+  preferred_categories: string[];
+  preferred_city: string;
+  max_budget: number | null;
+  allow_history_personalization: boolean;
+}
+
+export interface ProfileSummary {
+  user_id: number;
+  name: string;
+  email: string;
+  role: UserRole;
+  confirmed_bookings: number;
+  active_subscriptions: number;
+  managed_events: number;
+  total_managed_seats: number;
+  preferences: UserPreferences;
 }
 
 export interface CategoryAnalyticsItem {

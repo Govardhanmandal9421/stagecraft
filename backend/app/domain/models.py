@@ -168,3 +168,23 @@ class OrganizerPost(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )
+
+
+class UserPreference(Base):
+    """Explicit user discovery preferences and Responsible AI personalization consent."""
+
+    __tablename__ = "user_preferences"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+    preferred_categories: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    preferred_city: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    max_budget: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    allow_history_personalization: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
+    )

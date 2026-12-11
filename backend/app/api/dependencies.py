@@ -18,6 +18,7 @@ from app.services.booking_service import BookingService
 from app.services.event_service import EventService
 from app.services.nlp_search_service import NLPSearchService
 from app.services.organizer_service import OrganizerService
+from app.services.profile_service import ProfileService
 from app.services.recommendation_service import RecommendationService
 
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -71,6 +72,11 @@ def get_recommendation_service(db: Session = Depends(get_db)) -> RecommendationS
 def get_organizer_service(db: Session = Depends(get_db)) -> OrganizerService:
     """Construct OrganizerService for committees, firms, subscriptions, and updates."""
     return OrganizerService(session=db)
+
+
+def get_profile_service(db: Session = Depends(get_db)) -> ProfileService:
+    """Construct ProfileService for explicit user preferences and Responsible AI consent."""
+    return ProfileService(session=db)
 
 
 def get_analytics_service(db: Session = Depends(get_db)) -> AnalyticsService:

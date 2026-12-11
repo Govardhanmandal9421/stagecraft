@@ -94,10 +94,11 @@ def get_recommended_events(
     venue: str | None = Query(default=None),
     max_price: float | None = Query(default=None, ge=0),
     tickets: int = Query(default=1, ge=1, le=50),
+    include_diversity_slot: bool = Query(default=True),
     current_user: User = Depends(get_current_user),
     rec_service: RecommendationService = Depends(get_recommendation_service),
 ) -> list[RecommendedEvent]:
-    """Recommend upcoming events by preferences, subscriptions, and tickets."""
+    """Recommend upcoming events by preferences, subscriptions, diversity, and tickets."""
     return rec_service.recommend_for_user(
         user_id=current_user.id,
         limit=limit,
@@ -105,6 +106,7 @@ def get_recommended_events(
         venue=venue,
         max_price=max_price,
         tickets=tickets,
+        include_diversity_slot=include_diversity_slot,
     )
 
 

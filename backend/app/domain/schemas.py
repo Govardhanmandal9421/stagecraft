@@ -265,11 +265,61 @@ class SmartSearchResponse(BaseModel):
 
 
 class RecommendedEvent(BaseModel):
-    """Personalized event recommendation with explainable score and reason."""
+    """Personalized event recommendation with explainable score and factors."""
 
     event: EventPublic
     score: float
     reason: str
+    match_factors: list[str] = Field(default_factory=list)
+    is_exploratory: bool = False
+
+
+class UserPreferencesUpdateRequest(BaseModel):
+    """Payload to update explicit discovery preferences and personalization consent."""
+
+    preferred_categories: list[str] = Field(default_factory=list, max_length=12)
+    preferred_city: str = Field(default="", max_length=120)
+    max_budget: float | None = Field(default=None, ge=0)
+    allow_history_personalization: bool = True
+
+    @field_validator("preferred_categories")
+    @classmethod
+    def normalize_categories(cls, values: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for val in values:
+            slug = val.strip().lower()
+            if slug and slug not in cleaned:
+                cleaned.append(slug)
+        return cleaned
+
+    @field_validator("preferred_city")
+    @classmethod
+    def strip_city(cls, value: str) -> str:
+        return value.strip()
+
+
+class UserPreferencesPublic(BaseModel):
+    """Stored user preference settings returned by the profile service."""
+
+    preferred_categories: list[str]
+    preferred_city: str
+    max_budget: float | None
+    allow_history_personalization: bool
+    updated_at: datetime
+
+
+class ProfileSummaryResponse(BaseModel):
+    """User or admin profile overview paired with saved preferences and role activity."""
+
+    user_id: int
+    name: str
+    email: str
+    role: str
+    confirmed_bookings: int
+    active_subscriptions: int
+    managed_events: int
+    total_managed_seats: int
+    preferences: UserPreferencesPublic
 
 
 class CategoryAnalyticsItem(BaseModel):

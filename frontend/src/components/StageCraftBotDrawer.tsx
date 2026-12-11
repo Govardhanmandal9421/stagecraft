@@ -159,7 +159,7 @@ export function StageCraftBotDrawer({
                     Showrunner Bot
                   </h2>
                   <p className="text-xs text-stage-muted">
-                    Preferences, ticket fit &amp; host advisor
+                    Grounded • Offline • Deterministic
                   </p>
                 </div>
               </div>

@@ -184,9 +184,12 @@ export function EventsDashboard({
       {/* Prototype Centered Search Console */}
       <section className="rounded-[28px] bg-[#161617] px-5 py-8 text-center text-white shadow-xl sm:px-10 sm:py-10">
         <div className="mx-auto max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-accent">
+          <span
+            title="100% deterministic offline parsing — no personal data sent to external LLMs"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-accent"
+          >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            Smart Discovery &amp; Real-Time Availability
+            Smart Discovery • Deterministic &amp; Offline
           </span>
           <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-5xl">
             Choose your night.
@@ -617,10 +620,15 @@ export function EventsDashboard({
                   className="flex w-[min(320px,82vw)] shrink-0 snap-start flex-col justify-between rounded-[20px] border border-white/10 bg-[#161617] p-5 text-white shadow transition hover:border-accent/50"
                 >
                   <div>
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="rounded-full bg-accent/20 px-2.5 py-0.5 text-[11px] font-bold text-accent">
                         {Math.round(rec.score)}% Match
                       </span>
+                      {rec.is_exploratory && (
+                        <span className="rounded-full border border-sky-400/40 bg-sky-500/20 px-2 py-0.5 text-[10px] font-semibold text-sky-200">
+                          Explore Outside Your Usual Picks
+                        </span>
+                      )}
                       <span className="font-mono text-[11px] font-semibold text-stage-muted">
                         {rec.event.event_code}
                       </span>
@@ -629,6 +637,18 @@ export function EventsDashboard({
                       {rec.event.name}
                     </h3>
                     <p className="mt-1.5 text-xs font-medium text-sky-300">{rec.reason}</p>
+                    {rec.match_factors && rec.match_factors.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {rec.match_factors.slice(0, 3).map((factor) => (
+                          <span
+                            key={factor}
+                            className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-stage-muted"
+                          >
+                            {factor}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3">

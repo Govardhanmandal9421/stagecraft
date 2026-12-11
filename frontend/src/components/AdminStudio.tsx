@@ -179,9 +179,15 @@ export function AdminStudio({
     <div className="space-y-8 text-white">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-white">
-            Admin Control Studio
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-3xl font-semibold tracking-tight text-white">
+              Admin Control Studio
+            </h1>
+            <span className="rounded-full border border-accent/40 bg-accent/15 px-3 py-0.5 text-[11px] font-semibold text-accent">
+              Admin Profile • {events.length} Events •{" "}
+              {events.reduce((s, ev) => s + ev.total_seats, 0)} Total Seats
+            </span>
+          </div>
           <p className="mt-1 text-sm text-stage-muted">
             Manage event inventory, replenish capacity, and monitor real-time demand intelligence.
           </p>
