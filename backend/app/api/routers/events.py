@@ -56,6 +56,16 @@ def search_events(
     return event_service.search_events(criteria)
 
 
+@router.get("/{event_id}", response_model=EventPublic, status_code=status.HTTP_200_OK)
+def get_event(
+    event_id: int,
+    _current_user: User = Depends(get_current_user),
+    event_service: EventService = Depends(get_event_service),
+) -> EventPublic:
+    """Retrieve single event details."""
+    return event_service.get_event(event_id)
+
+
 @router.post("", response_model=EventPublic, status_code=status.HTTP_201_CREATED)
 def create_event(
     payload: EventCreateRequest,

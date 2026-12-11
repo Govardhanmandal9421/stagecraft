@@ -197,3 +197,26 @@ def test_delete_event_removes_it_from_catalog(client, admin_headers, user_header
     listing = client.get("/api/events", headers=user_headers).json()
     assert all(ev["id"] != created["id"] for ev in listing)
     assert client.delete(f"/api/events/{created['id']}", headers=admin_headers).status_code == 404
+
+
+def test_event_validation_and_search_bounds(client, admin_headers, user_headers):
+    """Reject fractional/negative seats, negative prices, and inverted search bounds."""
+    bad_seats = client.post(
+        "/api/events",
+        json=_sample_event("EVT-BAD-SEATS", seats_available=12.5),
+        headers=admin_headers,
+    )
+    assert bad_seats.status_code == 422
+
+    bad_price = client.post(
+        "/api/events",
+        json=_sample_event("EVT-BAD-PRICE", ticket_price=-10),
+        headers=admin_headers,
+    )
+    assert bad_price.status_code == 422
+
+    bad_range = client.get(
+        "/api/events/search?min_price=2000&max_price=500",
+        headers=user_headers,
+    )
+    assert bad_range.status_code == 400
